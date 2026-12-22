@@ -10,7 +10,7 @@ Build one stage at a time: 1 contract, 2 signing, 3 dashboard and pay page,
 ## Layout
 
 - `contracts/vault/` Rust contract and tests
-- `packages/signing/` build message, sign, check, W address (stage 2)
+- `packages/signing/` build message, sign, check, W address, details hash
 - `apps/web/` dashboard, pay page, API routes, `indexer/`, `agent/` (stages 3 to 6)
 - `scripts/deploy-testnet.mjs` deploys a vault, records it in `deployments/testnet.json`
 
@@ -21,6 +21,12 @@ Run in `contracts/vault`:
 - `cargo test`
 - `cargo fmt`
 - `stellar contract build`
+
+Run in the repo root:
+
+- `npm test`
+- `npm run test:testnet` compares our signed bytes with the deployed contract
+- `npm run pay:testnet` pays a real test invoice and proves an altered copy fails
 
 ## Rules
 

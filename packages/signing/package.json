@@ -1,0 +1,15 @@
+{
+  "name": "@invoice-vault/signing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./signing.mjs",
+  "scripts": {
+    "test": "node --test test/signing.test.mjs",
+    "test:testnet": "node --test test/testnet.test.mjs"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.1",
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}

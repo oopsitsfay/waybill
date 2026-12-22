@@ -4,7 +4,7 @@ Invoices on Stellar that can't be quietly altered. Each invoice has its own addr
 a post-quantum signature (ML-DSA-65) from the merchant, and the vault contract checks
 that signature before it takes a payment.
 
-**Status:** stage 1 of 6, the contract. It is not audited. Don't put real money in it.
+**Status:** stage 2 of 6, the contract and signing. It is not audited. Don't put real money in it.
 
 ## Setup
 
@@ -17,21 +17,43 @@ cargo test
 stellar contract build
 ```
 
-## Deploy to testnet
-
-Build first, then `npm install` in the repo root (Node 22 or newer). The script needs two
-ML-DSA-65 **public** keys, 1952 bytes each, as hex files, and the secret of a funded testnet
-account. It uses testnet XLM as the token. Behind a proxy, also set `NODE_USE_ENV_PROXY=1`.
+Then in the repo root, with Node 22 or newer:
 
 ```bash
-OWNER_SECRET=... INVOICE_KEY_FILE=invoice.pub.hex PAYOUT_KEY_FILE=payout.pub.hex npm run deploy:testnet
+npm install
+npm test
+npm run test:testnet
 ```
+
+`test:testnet` compares the bytes we sign with what the deployed contract returns.
+
+## Try it on testnet
+
+`npm run keys:new` makes an invoice and a payout key pair in `secrets/`, which git
+ignores. Behind a proxy, set `NODE_USE_ENV_PROXY=1` for the commands below.
+
+**Deploy a vault.** Build the contract first. `OWNER_SECRET` is the secret of a funded
+testnet account. The token is testnet XLM, and the result goes to
+`deployments/testnet.json`.
+
+```bash
+OWNER_SECRET=... INVOICE_KEY_FILE=secrets/invoice.pub.hex PAYOUT_KEY_FILE=secrets/payout.pub.hex npm run deploy:testnet
+```
+
+**Pay an invoice.** This signs a 50 XLM invoice, sends an altered copy that the contract
+rejects, then pays the real one from a new funded account.
+
+```bash
+INVOICE_SEED_FILE=secrets/invoice.seed.hex npm run pay:testnet
+```
+
+First run on 22 December 2026:
+[altered copy, rejected](https://stellar.expert/explorer/testnet/tx/d45af7daedd69c7b99921d14fcc4a34bebc34c3023591c9a2892d6243767e2b7),
+[real invoice, paid](https://stellar.expert/explorer/testnet/tx/138fb2a01a330042afaccd2ae58363b687cb222a47d020761897f8116dbda695).
 
 Uploading can be expensive: when testnet holds more state than its target, rent jumps. On
 22 December 2026 the upload cost about 3,900 test XLM. The script pays through a fee-bump
 when it has to, and stops if one transaction would cost more than `MAX_FEE_XLM` (5,000).
-
-It writes the contract ID to `deployments/testnet.json`.
 
 ## Known gaps
 
@@ -39,3 +61,5 @@ It writes the contract ID to `deployments/testnet.json`.
 - Keys can't be changed after deployment.
 - `paid` misses tokens sent straight to a W address without `pay_invoice`.
 - `void_invoice` can't be undone.
+- The contract never extends its storage lifetime. After about 7 days without use it is
+  archived, and the next caller pays to restore it.
