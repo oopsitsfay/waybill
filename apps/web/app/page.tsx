@@ -188,14 +188,16 @@ export default function Home() {
               <li>Pay page, full or part payment</li>
               <li>Check an invoice file</li>
               <li>Automatic status on the dashboard: paid, part-paid or overpaid</li>
+              <li>
+                Payouts. Small ones need the merchant&apos;s own approval. Large ones also need a post-quantum signature.
+              </li>
             </ul>
           </div>
           <div>
             <h3 className={s.listTitle}>Next</h3>
             <ul className={`${s.list} ${s.next}`}>
               <li>
-                Payout screens. Small payouts need the merchant&apos;s own approval. Large ones also need a post-quantum
-                signature.
+                Approving payouts with a fingerprint or face, using a passkey.
               </li>
               <li>
                 An AI agent that drafts invoices, chases late payers and flags anything suspicious. It will hold no keys,

@@ -73,19 +73,30 @@ export async function connectAlbedo(): Promise<Wallet> {
   };
 }
 
+const fromKey = (key: Keypair, name: string): Wallet => ({
+  name,
+  address: key.publicKey(),
+  async sign(xdr) {
+    const tx = TransactionBuilder.fromXDR(xdr, PASSPHRASE);
+    tx.sign(key);
+    return tx.toXDR();
+  },
+});
+
 // Testnet only: a throwaway account with free test XLM. The key stays in this tab's memory.
 export async function createTestWallet(): Promise<Wallet> {
   const key = Keypair.random();
   await server.fundAddress(key.publicKey()).catch(() => {
     throw new Error("Couldn't get free test XLM. Wait a minute, then try again.");
   });
-  return {
-    name: "the test wallet",
-    address: key.publicKey(),
-    async sign(xdr) {
-      const tx = TransactionBuilder.fromXDR(xdr, PASSPHRASE);
-      tx.sign(key);
-      return tx.toXDR();
-    },
-  };
+  return fromKey(key, "the test wallet");
+}
+
+// The vault owner's secret key from a file. It stays in this tab's memory.
+export function openOwnerKey(text: string): Wallet {
+  try {
+    return fromKey(Keypair.fromSecret(text.trim()), "this page");
+  } catch {
+    throw new Error("That isn't an owner key file.");
+  }
 }

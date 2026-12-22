@@ -94,6 +94,10 @@ td:last-child { text-align: right; padding-left: 1rem; font-variant-numeric: tab
 .label { color: var(--soft); font-size: .85rem; margin: 0; }
 .caution { background: var(--caution); color: var(--on-caution); padding: .9rem 1rem; }
 .pay { margin-top: 1rem; }
+.pay input[type="file"] { padding: .6rem; background: transparent; }
+.totals { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; margin: 0; }
+.totals dt { color: var(--soft); font-size: .9rem; }
+.totals dd { margin: 0; font-size: 1.25rem; }
 .pay p[role="status"] { margin: .75rem 0 0; }
 .receipt { font-weight: 600; }
 .phone { margin-top: 1rem; }

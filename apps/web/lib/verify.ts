@@ -18,9 +18,9 @@ export type Verdict =
 
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
-async function read(vault: string, name: string, ...args: xdr.ScVal[]): Promise<unknown> {
+export async function read(contract: string, name: string, ...args: xdr.ScVal[]): Promise<unknown> {
   const tx = new TransactionBuilder(new Account(NOBODY, "0"), { fee: "100", networkPassphrase: PASSPHRASE })
-    .addOperation(new Contract(vault).call(name, ...args))
+    .addOperation(new Contract(contract).call(name, ...args))
     .setTimeout(60)
     .build();
   const result = await server.simulateTransaction(tx);

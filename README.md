@@ -4,7 +4,8 @@ Waxbill is an invoicing and payments app on Stellar. Every invoice gets its own 
 address and is signed by the merchant with a post-quantum signature (ML-DSA). The contract
 checks that signature before it takes a payment, so an altered invoice is rejected.
 
-**Status:** stage 4 of 6: the contract, signing, dashboard, pay page and automatic payment status. It is not audited. Don't put real money in it.
+**Status:** stage 5 of 6: the contract, signing, dashboard, pay page, automatic payment status and
+payouts. Still to do in stage 5: a passkey as the vault's owner. It is not audited. Don't put real money in it.
 
 ## Setup
 
@@ -84,11 +85,20 @@ because Stellar drops events after about 7 days. Payments that match no invoice 
 on the dashboard for the merchant to check. `npm test` in `apps/web` tests it against your
 Postgres, in a schema of its own.
 
+### Payouts
+
+`/payouts` sends money out of the vault. Up to the daily limit it needs the owner's approval.
+Above that it also needs the payout key. Both key files are opened in the merchant's browser
+and never sent to the server. `npm run test:payouts` in `apps/web` makes real payouts back to
+the owner, and proves the vault refuses a large one with a bad signature. It needs
+`OWNER_SECRET` and `PAYOUT_SEED_FILE`. Don't put those in `.env.local`, and don't run it at the
+same time as `test:e2e`: they use the same vault.
+
 ### On Vercel
 
 Create a project with `apps/web` as its root directory, connect a Neon database to it, and
 add the other settings from `.env.example`. Each build creates or updates the tables and
-checks that the invoice key matches the vault. Never add the payout seed.
+checks that the invoice key matches the vault. Never add the payout seed or the owner's key.
 
 The test site is https://waybill-psi.vercel.app. To run the browser test against it, set
 `BASE_URL` to that address. Pushes to `claude/` branches don't publish by themselves.

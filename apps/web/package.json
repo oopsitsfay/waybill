@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "db:setup": "node --env-file-if-exists=.env.local db/setup.mjs",
     "test": "node --env-file-if-exists=.env.local --test test/indexer.test.mjs",
+    "test:payouts": "node --env-file-if-exists=.env.local --test test/payouts.test.mjs",
     "test:e2e": "node --env-file-if-exists=.env.local --test test/e2e.test.mjs"
   },
   "dependencies": {

@@ -33,7 +33,7 @@ Run in the repo root:
 - `npm run pay:testnet` pays a real test invoice and proves an altered copy fails
 
 Run in `apps/web`: `npm run db:setup`, `npm run dev`, `npm run typecheck`,
-`npm test` (indexer, needs Postgres), `npm run build && npm run test:e2e`. Settings are in `.env.example`.
+`npm test` (indexer, needs Postgres), `npm run build && npm run test:e2e`, then `npm run test:payouts`. Settings are in `.env.example`.
 
 ## Rules
 

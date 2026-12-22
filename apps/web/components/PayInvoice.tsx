@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { submitCall } from "@/lib/call";
 import { explorer } from "@/lib/config";
 import type { InvoiceDocument } from "@/lib/document";
 import { formatAmount, formatDate, parseAmount, shorten } from "@/lib/format";
-import { preparePayment, submitPayment } from "@/lib/pay";
+import { preparePayment } from "@/lib/pay";
 import { verify, type Verdict } from "@/lib/verify";
 import { connectAlbedo, connectVarial, createTestWallet, loadAlbedo, type Wallet } from "@/lib/wallet";
 
@@ -188,7 +189,7 @@ function PayForm({ verdict, sample, onPaid }: { verdict: Checked; sample: boolea
     run(`Approve the payment in ${wallet!.name}`, async () => {
       const signed = await wallet!.sign(ready!.xdr).finally(() => setReady(null));
       setBusy("Sending your payment");
-      await onPaid(await submitPayment(signed));
+      await onPaid(await submitCall(signed));
     });
 
   return (
