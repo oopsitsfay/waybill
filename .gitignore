@@ -1,0 +1,14 @@
+target/
+test_snapshots/
+node_modules/
+.next/
+
+# Secrets: never commit keys
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.secret
+.stellar/
+secrets/
