@@ -41,15 +41,19 @@ function withFeeBump(unsigned, transactionData, source) {
   return TransactionBuilder.buildFeeBumpTransaction(source, "200", inner, networkPassphrase);
 }
 
-const build = async (source, operation) =>
-  new TransactionBuilder(await server.getAccount(source.publicKey()), { fee: BASE_FEE, networkPassphrase })
+async function build(source, operation, sorobanData) {
+  const account = await server.getAccount(source.publicKey());
+  const builder = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase })
     .addOperation(operation)
-    .setTimeout(120)
-    .build();
+    .setTimeout(120);
+  if (sorobanData) builder.setSorobanData(sorobanData);
+  return builder.build();
+}
 
 // makeOperation(auth) must return the same operation every time, plus the given auth.
-export async function simulate(source, makeOperation) {
-  const result = await server._simulateTransaction(await build(source, makeOperation()));
+// Only operations that don't call a contract need sorobanData, to name their entries.
+export async function simulate(source, makeOperation, sorobanData) {
+  const result = await server._simulateTransaction(await build(source, makeOperation(), sorobanData));
   if (result.error) throw new Error(result.error);
   return {
     fee: BigInt(result.minResourceFee),

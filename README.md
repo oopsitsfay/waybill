@@ -61,5 +61,8 @@ when it has to, and stops if one transaction would cost more than `MAX_FEE_XLM` 
 - Keys can't be changed after deployment.
 - `paid` misses tokens sent straight to a W address without `pay_invoice`.
 - `void_invoice` can't be undone.
-- The contract never extends its storage lifetime. After about 7 days without use it is
-  archived, and the next caller pays to restore it.
+- The vault goes dormant about 7 days after it is deployed or last extended. It isn't
+  lost, but the next caller pays to restore it. The merchant should run
+  `npm run keep-alive:testnet`: on its own it reports the days left and the cost, and
+  with `FUNDER_SECRET` set it extends to `DAYS` (30). It isn't built into the contract
+  because the rent would then land on whichever customer pays next.

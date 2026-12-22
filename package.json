@@ -7,7 +7,8 @@
     "test:testnet": "npm run test:testnet --workspaces --if-present",
     "keys:new": "node scripts/new-keys.mjs",
     "deploy:testnet": "node scripts/deploy-testnet.mjs",
-    "pay:testnet": "node scripts/pay-invoice.mjs"
+    "pay:testnet": "node scripts/pay-invoice.mjs",
+    "keep-alive:testnet": "node scripts/keep-alive.mjs"
   },
   "dependencies": {
     "@invoice-vault/signing": "*",
