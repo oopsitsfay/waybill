@@ -1,0 +1,11 @@
+{
+  "name": "invoice-vault",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy:testnet": "node scripts/deploy-testnet.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}

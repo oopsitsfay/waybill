@@ -12,7 +12,7 @@ Build one stage at a time: 1 contract, 2 signing, 3 dashboard and pay page,
 - `contracts/vault/` Rust contract and tests
 - `packages/signing/` build message, sign, check, W address (stage 2)
 - `apps/web/` dashboard, pay page, API routes, `indexer/`, `agent/` (stages 3 to 6)
-- `scripts/deploy-testnet.sh` deploys a vault, records it in `deployments/testnet.json`
+- `scripts/deploy-testnet.mjs` deploys a vault, records it in `deployments/testnet.json`
 
 ## Commands
 

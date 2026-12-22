@@ -19,12 +19,17 @@ stellar contract build
 
 ## Deploy to testnet
 
-The script needs two ML-DSA-65 **public** keys, 1952 bytes each, as hex files. It uses
-testnet XLM as the token.
+Build first, then `npm install` in the repo root (Node 22 or newer). The script needs two
+ML-DSA-65 **public** keys, 1952 bytes each, as hex files, and the secret of a funded testnet
+account. It uses testnet XLM as the token. Behind a proxy, also set `NODE_USE_ENV_PROXY=1`.
 
 ```bash
-INVOICE_KEY_FILE=invoice.pub.hex PAYOUT_KEY_FILE=payout.pub.hex ./scripts/deploy-testnet.sh
+OWNER_SECRET=... INVOICE_KEY_FILE=invoice.pub.hex PAYOUT_KEY_FILE=payout.pub.hex npm run deploy:testnet
 ```
+
+Uploading can be expensive: when testnet holds more state than its target, rent jumps. On
+22 December 2026 the upload cost about 3,900 test XLM. The script pays through a fee-bump
+when it has to, and stops if one transaction would cost more than `MAX_FEE_XLM` (5,000).
 
 It writes the contract ID to `deployments/testnet.json`.
 
