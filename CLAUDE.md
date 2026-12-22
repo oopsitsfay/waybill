@@ -1,4 +1,7 @@
-# Invoice Vault
+# Waxbill
+
+The code still says "invoice vault" in package names and the signing text. Leave those:
+changing the signing text breaks every signature.
 
 Every invoice gets its own Stellar W address and an ML-DSA-65 signature from the
 merchant. One Soroban vault contract per merchant checks the signature before it
@@ -11,7 +14,7 @@ Build one stage at a time: 1 contract, 2 signing, 3 dashboard and pay page,
 
 - `contracts/vault/` Rust contract and tests
 - `packages/signing/` build message, sign, check, W address, details hash
-- `apps/web/` dashboard, pay page, API routes, `indexer/`, `agent/` (stages 3 to 6)
+- `apps/web/` homepage `/`, dashboard `/dashboard`, pay page, API routes, `indexer/`, `agent/` (stages 3 to 6)
 - `scripts/deploy-testnet.mjs` deploys a vault, records it in `deployments/testnet.json`
 
 ## Commands
@@ -60,6 +63,10 @@ Run in `apps/web`: `npm run db:setup`, `npm run dev`, `npm run typecheck`,
 - **Save events early.** Stellar's RPC keeps about 7 days by default.
 - **A signature proves a key, not a business.** The pay page warns when a vault is new
   to the payer. Merchants publish their vault address and key fingerprint on their site.
+
+- **The homepage says only what works.** Anything else goes under "Next". Say "live on
+  testnet", "post-quantum signed" and "an altered invoice is rejected". Never "quantum-proof",
+  "can't be faked" or "private payments".
 
 ## Secrets
 

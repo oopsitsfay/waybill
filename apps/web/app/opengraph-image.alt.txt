@@ -1,0 +1,1 @@
+Waxbill: an invoicing and payments app on Stellar

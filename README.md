@@ -1,8 +1,8 @@
-# Invoice Vault
+# Waxbill
 
-Invoices on Stellar that can't be quietly altered. Each invoice has its own address and
-a post-quantum signature (ML-DSA-65) from the merchant, and the vault contract checks
-that signature before it takes a payment.
+Waxbill is an invoicing and payments app on Stellar. Every invoice gets its own Stellar
+address and is signed by the merchant with a post-quantum signature (ML-DSA). The contract
+checks that signature before it takes a payment, so an altered invoice is rejected.
 
 **Status:** stage 3 of 6: the contract, signing, dashboard and pay page. It is not audited. Don't put real money in it.
 
@@ -65,7 +65,8 @@ npm run db:setup
 npm run dev
 ```
 
-- `/` is the merchant dashboard, behind a password.
+- `/` is the public homepage. Set `DEMO_PAY_TOKEN` to link a sample invoice from it.
+- `/dashboard` is for the merchant, behind a password.
 - `/pay/<token>` is the public pay page. The browser checks the invoice against the
   vault on Stellar itself, so it doesn't rely on our server being honest.
 - `/check` does the same for an invoice file, such as one that arrived by email.

@@ -17,7 +17,7 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
   // Slows down guessing.
   await new Promise((resolve) => setTimeout(resolve, 500));
   if (!(await signIn(String(form.get("password") ?? "")))) return { error: "That password isn't right." };
-  redirect("/");
+  redirect("/dashboard");
 }
 
 export async function signOutAction() {

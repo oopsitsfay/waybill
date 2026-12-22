@@ -70,19 +70,43 @@ after(async () => {
 });
 
 test("merchant pages need a sign in", async () => {
-  for (const path of ["/", "/invoices/1", "/invoices/1/file"]) {
+  for (const path of ["/dashboard", "/invoices/1", "/invoices/1/file"]) {
     const response = await fetch(BASE + path, { redirect: "manual" });
     assert.equal(response.status, 307, path);
     assert.match(response.headers.get("location"), /\/login$/);
   }
-  const forged = await fetch(BASE, { redirect: "manual", headers: { cookie: `merchant=9999999999.${"0".repeat(64)}` } });
+  const forged = await fetch(`${BASE}/dashboard`, { redirect: "manual", headers: { cookie: `merchant=9999999999.${"0".repeat(64)}` } });
   assert.equal(forged.status, 307);
+});
+
+test("the homepage needs no password", async () => {
+  const page = await payer.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(BASE);
+  await page.getByRole("heading", { name: "An invoicing and payments app on Stellar" }).waitFor();
+  const demo = page.getByRole("status");
+  assert.match(await demo.innerText(), /^Verified/);
+  await page.getByLabel("Change it to 500 XLM").check();
+  assert.match(await demo.innerText(), /^Do not pay/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await shot(page, "home");
+  // The sample invoice shows only when it's set up, and must run the real check.
+  const samples = page.getByRole("link", { name: "Open a sample invoice" });
+  if (await samples.count()) {
+    await samples.first().click();
+    await page.getByRole("heading", { name: /^(Verified|Paid)$/ }).waitFor();
+  }
+  await page.goto(`${BASE}/check`);
+  await page.getByRole("link", { name: "Waxbill home" }).click();
+  await page.waitForURL(`${BASE}/`);
+  assert.deepEqual(errors, []);
 });
 
 test("create, share, part-pay, pay, and refuse altered copies", async () => {
   // Merchant signs in and creates an invoice.
   const page = await merchant.newPage();
-  await page.goto(BASE);
+  await page.goto(`${BASE}/login`);
   await page.getByLabel("Password").fill("not the password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByText("That password isn't right.").waitFor();
@@ -106,7 +130,7 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   ]);
   const file = JSON.parse(readFileSync(await download.path(), "utf8"));
   assert.equal(file.id, id);
-  await page.goto(BASE);
+  await page.goto(`${BASE}/dashboard`);
   await page.getByText("Lantern Books").first().waitFor();
   await shot(page, "dashboard");
 

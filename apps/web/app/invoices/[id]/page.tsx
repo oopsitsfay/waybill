@@ -7,6 +7,8 @@ import { getInvoice } from "@/lib/invoices";
 import { payUrl, qrSvg } from "@/lib/link";
 import { requireMerchant } from "@/lib/session";
 
+export const metadata = { title: "Invoice" };
+
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   await requireMerchant();
   const invoice = await getInvoice((await params).id);
@@ -15,7 +17,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const url = await payUrl(invoice.link_token);
   return (
     <>
-      <p><Link href="/">All invoices</Link></p>
+      <p><Link className="back" href="/dashboard">All invoices</Link></p>
       <div className="bar"><h1>{invoice.customer}</h1><p className="big">{formatAmount(BigInt(invoice.amount))} XLM</p></div>
       <div className="columns">
         <section className="panel share">

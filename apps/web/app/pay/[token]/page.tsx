@@ -3,6 +3,8 @@ import PayInvoice from "@/components/PayInvoice";
 import { getInvoiceByLink, toDocument } from "@/lib/invoices";
 import { payUrl, qrSvg } from "@/lib/link";
 
+export const metadata = { title: "Pay an invoice" };
+
 // Public. It only hands over the signed invoice: the browser does the checking.
 export default async function PayPage({ params }: { params: Promise<{ token: string }> }) {
   const invoice = await getInvoiceByLink((await params).token);

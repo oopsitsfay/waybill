@@ -1,5 +1,7 @@
 import CheckFile from "@/components/CheckFile";
 
+export const metadata = { title: "Check an invoice" };
+
 export default function CheckPage() {
   return (
     <div className="narrow">
