@@ -1,7 +1,7 @@
 // Deploys the built vault to testnet with XLM as its token, checks it, and records
 // the ID in deployments/testnet.json. The owner secret is read from the environment
 // and never printed. The two ML-DSA keys are public keys.
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
   Address, Asset, BASE_FEE, Keypair, Networks, Operation, TransactionBuilder, contract, nativeToScVal, rpc, xdr,
@@ -95,9 +95,12 @@ const alreadyUploaded = await server.getContractWasmByHash(wasmHash).then(() => 
 if (alreadyUploaded) console.log("Code is already on the network");
 else await send("Upload", () => Operation.uploadContractWasm({ wasm }));
 
+// One salt for the whole run: a new one would change the address after simulation.
+const salt = randomBytes(32);
 const deployed = await send("Deploy", (auth) =>
   Operation.createCustomContract({
     auth,
+    salt,
     address: new Address(owner.publicKey()),
     wasmHash,
     constructorArgs: [
