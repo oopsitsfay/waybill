@@ -59,6 +59,7 @@ const record = {
   dailyLimit: DAILY_LIMIT.toString(),
   wasmSha256: wasmHash.toString("hex"),
   deployTx: deployed.hash,
+  deployLedger: deployed.ledger,
 };
 mkdirSync(path("deployments"), { recursive: true });
 writeFileSync(path("deployments/testnet.json"), JSON.stringify(record, null, 2) + "\n");

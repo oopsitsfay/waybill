@@ -33,7 +33,7 @@ Run in the repo root:
 - `npm run pay:testnet` pays a real test invoice and proves an altered copy fails
 
 Run in `apps/web`: `npm run db:setup`, `npm run dev`, `npm run typecheck`,
-`npm run build && npm run test:e2e`. Settings are in `.env.example`.
+`npm test` (indexer, needs Postgres), `npm run build && npm run test:e2e`. Settings are in `.env.example`.
 
 ## Rules
 
@@ -48,6 +48,8 @@ Run in `apps/web`: `npm run db:setup`, `npm run dev`, `npm run typecheck`,
   them. The pay page always calls `pay_invoice`.
 - **Count money once.** `pay_invoice` also causes a token transfer event. Total only
   the token's transfer events. Never add up our own `InvoicePaid` event.
+- **The payments and our place in the list are saved together**, in one transaction. Never
+  move the cursor without saving the events before it.
 - **W addresses only receive.** They can't be storage keys or senders. Store the ID.
 - **Invoice IDs don't fit in a JavaScript number.** BigInt in code, text in the
   database. Same for amounts.

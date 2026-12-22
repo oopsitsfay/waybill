@@ -24,3 +24,25 @@ CREATE TABLE IF NOT EXISTS invoices (
 );
 
 CREATE INDEX IF NOT EXISTS invoices_by_date ON invoices (vault, created_at DESC);
+
+-- One row per token transfer into the vault. This is the only thing we add up.
+CREATE TABLE IF NOT EXISTS payments (
+  event_id   text PRIMARY KEY, -- from Stellar, so reading an event twice can't count it twice
+  vault      text NOT NULL REFERENCES merchants (vault),
+  invoice_id text,             -- NULL when the transfer didn't name an invoice
+  payer      text NOT NULL,
+  amount     text NOT NULL,    -- smallest unit
+  tx_hash    text NOT NULL,
+  paid_at    timestamptz NOT NULL,
+  reviewed   boolean NOT NULL DEFAULT false -- the merchant has looked at a payment with no invoice
+);
+
+CREATE INDEX IF NOT EXISTS payments_by_invoice ON payments (vault, invoice_id);
+
+-- How far we have read. Saved in the same transaction as the payments.
+CREATE TABLE IF NOT EXISTS sync_state (
+  vault     text PRIMARY KEY REFERENCES merchants (vault),
+  cursor    text,
+  synced_at timestamptz,       -- last time we were fully caught up
+  gap_since timestamptz        -- set if Stellar dropped events before we read them
+);

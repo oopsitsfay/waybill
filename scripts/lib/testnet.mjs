@@ -78,5 +78,5 @@ export async function send(label, source, makeOperation) {
   const simulation = await simulate(source, makeOperation);
   const result = await submit(label, source, makeOperation(simulation.auth), simulation);
   if (result.status !== "SUCCESS") throw new Error(`${label}: ${result.status} ${result.hash}`);
-  return { hash: result.hash, value: result.returnValue };
+  return { hash: result.hash, value: result.returnValue, ledger: result.ledger };
 }

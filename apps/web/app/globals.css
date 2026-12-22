@@ -61,6 +61,15 @@ legend { font-weight: 600; padding: 0; }
 .name { font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 .amount { font-variant-numeric: tabular-nums; }
 .due { color: var(--soft); font-size: .9rem; }
+.status { font-size: .9rem; font-weight: 600; }
+.invoices .status { grid-column: 1 / -1; }
+.status.unpaid { color: var(--soft); font-weight: 400; }
+.status.part-paid, .status.overpaid { color: #7a5200; }
+.status.paid { color: var(--ok); }
+.unmatched { margin-bottom: 2rem; }
+.payments { list-style: none; margin: 0 0 1.5rem; padding: 0; border-top: 1px solid var(--rule); }
+.payments li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: .6rem 0; border-bottom: 1px solid var(--rule); }
+.payments .due { flex-basis: 100%; overflow-wrap: anywhere; }
 
 table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
 td, th { padding: .5rem 0; text-align: left; font-weight: 400; vertical-align: top; overflow-wrap: anywhere; }

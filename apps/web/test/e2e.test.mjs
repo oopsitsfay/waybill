@@ -6,9 +6,9 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { createRequire } from "node:module";
-import { Contract, Keypair, Networks, TransactionBuilder, nativeToScVal, rpc } from "@stellar/stellar-sdk";
+import { Address, Contract, Keypair, Networks, TransactionBuilder, nativeToScVal, rpc } from "@stellar/stellar-sdk";
 import {
-  buildMessage, hashDetails, keysFromSeed, networkId, newInvoiceId, signInvoice,
+  buildMessage, hashDetails, invoiceAddress, keysFromSeed, networkId, newInvoiceId, signInvoice,
 } from "@invoice-vault/signing";
 
 const { chromium } = createRequire(import.meta.url)("playwright"); // npm i -g playwright, or a preinstalled one
@@ -147,6 +147,10 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   await page.getByText("Lantern Books").first().waitFor();
   await shot(page, "dashboard");
 
+  // This page stays open and is never reloaded. The status has to change by itself.
+  const row = page.locator(`a[href="/invoices/${id}"]`);
+  await row.getByText("Not paid").waitFor();
+
   // The ID is public onchain, so it must not open the invoice.
   assert.equal((await fetch(`${BASE}/pay/${id}`)).status, 404);
 
@@ -174,6 +178,8 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   assert.equal(await phone.getByText("You haven't paid this vault").count(), 0);
   await shot(phone, "pay-part");
 
+  await row.getByText("Part paid, 20.00 XLM received").waitFor({ timeout: 30_000 });
+
   // A blocked or closed Albedo window must not leave the page stuck.
   const albedo = phone.getByRole("button", { name: /^Albedo/ });
   await phone.evaluate(() => { window.realOpen = window.open; window.open = () => null; });
@@ -195,6 +201,34 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   await pay("20");
   await phone.getByRole("heading", { name: "Paid", exact: true }).waitFor({ timeout: 45_000 });
   await shot(phone, "pay-paid");
+
+  await row.getByText("Paid", { exact: true }).waitFor({ timeout: 30_000 });
+
+  // Money sent straight to the token contract skips our vault. The dashboard must still see it.
+  const direct = async (to, amount) => {
+    const server = new rpc.Server("https://soroban-testnet.stellar.org");
+    const tx = await server.prepareTransaction(
+      new TransactionBuilder(await server.getAccount(wallet.publicKey()), { fee: "200", networkPassphrase: Networks.TESTNET })
+        .addOperation(new Contract(file.token).call("transfer", new Address(wallet.publicKey()).toScVal(),
+          new Address(to).toScVal(), nativeToScVal(amount, { type: "i128" })))
+        .setTimeout(60).build(),
+    );
+    tx.sign(wallet);
+    const { hash } = await server.sendTransaction(tx);
+    assert.equal((await server.pollTransaction(hash, { attempts: 30 })).status, "SUCCESS");
+    return hash;
+  };
+  await direct(invoiceAddress(file.vault, BigInt(id)), 10_000_000n);
+  const lost = await direct(file.vault, 20_000_000n);
+  await row.getByText("Overpaid, 51.00 XLM received").waitFor({ timeout: 30_000 });
+  await page.locator(`a[href$="${lost}"]`).waitFor();
+  await shot(page, "dashboard-paid");
+  await page.getByRole("button", { name: "I've checked these" }).click();
+  await page.getByRole("heading", { name: "Payments that need a look" }).waitFor({ state: "detached" });
+  await row.click();
+  await page.getByText("Overpaid by 1.00 XLM").waitFor();
+  assert.equal(await page.locator(".payments li").count(), 4);
+  await shot(page, "invoice-paid");
 
   // Files: the real one reads as paid, and every altered copy says do not pay.
   await phone.goto(`${BASE}/check`);

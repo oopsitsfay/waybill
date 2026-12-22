@@ -1,20 +1,29 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CopyLink from "@/components/CopyLink";
+import KeepFresh from "@/components/KeepFresh";
+import SyncNotice from "@/components/SyncNotice";
+import { explorer } from "@/lib/config";
 import { parseDetails } from "@/lib/document";
-import { formatAmount, formatDate } from "@/lib/format";
+import { formatAmount, formatDate, shorten } from "@/lib/format";
 import { getInvoice } from "@/lib/invoices";
 import { payUrl, qrSvg } from "@/lib/link";
+import { listPayments, refreshBriefly } from "@/lib/payments";
 import { requireMerchant } from "@/lib/session";
+import { STATUS_TEXT, statusOf } from "@/lib/status";
 
 export const metadata = { title: "Invoice" };
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   await requireMerchant();
+  await refreshBriefly();
   const invoice = await getInvoice((await params).id);
   if (!invoice) notFound();
   const details = parseDetails(invoice.details);
   const url = await payUrl(invoice.link_token);
+  const payments = await listPayments(invoice.id);
+  const [amount, received] = [BigInt(invoice.amount), BigInt(invoice.received)];
+  const status = statusOf(amount, received);
   return (
     <>
       <p><Link className="back" href="/dashboard">All invoices</Link></p>
@@ -30,6 +39,25 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           </div>
         </section>
         <section>
+          <KeepFresh />
+          <h2>Payments</h2>
+          <SyncNotice />
+          <p className={`status ${status}`} role="status">
+            {STATUS_TEXT[status]}
+            {status === "part-paid" && `, ${formatAmount(amount - received)} XLM left`}
+            {status === "overpaid" && ` by ${formatAmount(received - amount)} XLM`}
+          </p>
+          {payments.length > 0 && (
+            <ul className="payments">
+              {payments.map((p) => (
+                <li key={p.event_id}>
+                  <span>{formatAmount(BigInt(p.amount))} XLM from {shorten(p.payer)}</span>
+                  <a href={explorer("tx", p.tx_hash)} target="_blank" rel="noreferrer">See it on Stellar</a>
+                  <span className="due">{formatDate(BigInt(Math.floor(p.paid_at.getTime() / 1000)))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <h2>Details</h2>
           <table>
             <tbody>

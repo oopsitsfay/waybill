@@ -187,12 +187,12 @@ export default function Home() {
               <li>Merchant dashboard</li>
               <li>Pay page, full or part payment</li>
               <li>Check an invoice file</li>
+              <li>Automatic status on the dashboard: paid, part-paid or overpaid</li>
             </ul>
           </div>
           <div>
             <h3 className={s.listTitle}>Next</h3>
             <ul className={`${s.list} ${s.next}`}>
-              <li>Automatic status on the dashboard: paid, part-paid or overpaid</li>
               <li>
                 Payout screens. Small payouts need the merchant&apos;s own approval. Large ones also need a post-quantum
                 signature.

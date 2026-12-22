@@ -1,8 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseAmount } from "@/lib/format";
 import { createInvoice } from "@/lib/invoices";
+import { markReviewed } from "@/lib/payments";
 import { requireMerchant, signIn, signOut } from "@/lib/session";
 
 export interface FormState { error: string }
@@ -23,6 +25,12 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
 export async function signOutAction() {
   await signOut();
   redirect("/login");
+}
+
+export async function markReviewedAction(form: FormData) {
+  await requireMerchant();
+  await markReviewed(form.getAll("event").map(String));
+  revalidatePath("/dashboard");
 }
 
 export async function createInvoiceAction(_: FormState, form: FormData): Promise<FormState> {

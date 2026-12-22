@@ -4,7 +4,7 @@ Waxbill is an invoicing and payments app on Stellar. Every invoice gets its own 
 address and is signed by the merchant with a post-quantum signature (ML-DSA). The contract
 checks that signature before it takes a payment, so an altered invoice is rejected.
 
-**Status:** stage 3 of 6: the contract, signing, dashboard and pay page. It is not audited. Don't put real money in it.
+**Status:** stage 4 of 6: the contract, signing, dashboard, pay page and automatic payment status. It is not audited. Don't put real money in it.
 
 ## Setup
 
@@ -76,6 +76,14 @@ testnet invoice. It needs Playwright installed globally, with `NODE_PATH=$(npm r
 Varial and Albedo are stand-ins there. The test wallet is the real one: a throwaway account
 in the browser with free test XLM, so anyone can try paying with nothing installed.
 
+### Payment status
+
+`indexer/sync.ts` reads the token's transfer events from Stellar and saves each one once.
+It runs when a dashboard page is open (every 10 seconds) and once a day at `/api/sync`,
+because Stellar drops events after about 7 days. Payments that match no invoice are listed
+on the dashboard for the merchant to check. `npm test` in `apps/web` tests it against your
+Postgres, in a schema of its own.
+
 ### On Vercel
 
 Create a project with `apps/web` as its root directory, connect a Neon database to it, and
@@ -87,7 +95,8 @@ The test site is https://waybill-psi.vercel.app. To run the browser test against
 
 ## Known gaps
 
-- The dashboard doesn't show payment status yet. That's stage 4.
+- A transfer sent straight to a W address shows on the dashboard, but the pay page doesn't
+  count it and still asks for the full amount.
 - The dashboard has one shared password and no limit on attempts, so use a long random one.
 
 - One token per vault.

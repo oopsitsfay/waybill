@@ -12,8 +12,12 @@ export interface Merchant { vault: string; name: string; website: string; invoic
 export interface InvoiceRow {
   id: string; vault: string; link_token: string; address: string; token: string; amount: string;
   expires_at: string; customer: string; details: string; salt: string; signature: string; void: boolean;
-  created_at: Date;
+  created_at: Date; received: string;
 }
+
+// "received" adds up what the indexer saw arrive for each invoice.
+const SELECT = `SELECT i.*, (SELECT coalesce(sum(p.amount::numeric), 0)::text FROM payments p
+  WHERE p.vault = i.vault AND p.invoice_id = i.id) AS received FROM invoices i`;
 
 export async function getMerchant(): Promise<Merchant> {
   const { rows } = await db().query<Merchant>("SELECT * FROM merchants WHERE vault = $1", [VAULT]);
@@ -22,13 +26,13 @@ export async function getMerchant(): Promise<Merchant> {
 }
 
 export const listInvoices = async () =>
-  (await db().query<InvoiceRow>("SELECT * FROM invoices WHERE vault = $1 ORDER BY created_at DESC LIMIT 200", [VAULT])).rows;
+  (await db().query<InvoiceRow>(`${SELECT} WHERE i.vault = $1 ORDER BY i.created_at DESC LIMIT 200`, [VAULT])).rows;
 
 export const getInvoice = async (id: string) =>
-  (await db().query<InvoiceRow>("SELECT * FROM invoices WHERE vault = $1 AND id = $2", [VAULT, id])).rows[0];
+  (await db().query<InvoiceRow>(`${SELECT} WHERE i.vault = $1 AND i.id = $2`, [VAULT, id])).rows[0];
 
 export const getInvoiceByLink = async (token: string) =>
-  (await db().query<InvoiceRow>("SELECT * FROM invoices WHERE link_token = $1", [token])).rows[0];
+  (await db().query<InvoiceRow>(`${SELECT} WHERE i.link_token = $1`, [token])).rows[0];
 
 export const toDocument = (row: InvoiceRow): InvoiceDocument => ({
   version: 1, network: "testnet", vault: row.vault, id: row.id, token: row.token, amount: row.amount,
