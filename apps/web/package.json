@@ -1,0 +1,34 @@
+{
+  "name": "@invoice-vault/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:setup": "node --env-file-if-exists=.env.local db/setup.mjs",
+    "test:e2e": "node --env-file-if-exists=.env.local --test test/e2e.test.mjs"
+  },
+  "dependencies": {
+    "@albedo-link/intent": "0.13.0",
+    "@invoice-vault/signing": "*",
+    "@stellar/stellar-sdk": "17.5.0",
+    "@stellar/varial-sdk": "7.0.0",
+    "next": "16.5.3",
+    "pg": "8.23.1",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/pg": "8.23.1",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  }
+}

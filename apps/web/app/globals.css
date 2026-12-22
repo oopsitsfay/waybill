@@ -1,0 +1,84 @@
+:root {
+  --paper: #f3f5f4; --sheet: #ffffff; --ink: #14211d; --soft: #5a6a64; --rule: #d3dbd7;
+  --accent: #0b5d4b; --on-accent: #ffffff; --ok: #0b5d4b; --stop: #a3171b; --wait: #46534e; --caution: #fbf0cf;
+  --on-caution: #4a3800; --error: #a3171b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #101715; --sheet: #18211e; --ink: #e8efec; --soft: #9fb0a9; --rule: #2e3a36;
+    --accent: #7fd6bd; --on-accent: #06231c; --caution: #3a2f10; --on-caution: #f6e3a8; --error: #ffa19c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 68rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+.narrow { max-width: 34rem; margin-inline: auto; }
+.testnet { margin: 0; padding: .3rem 1rem; font-size: .85rem; text-align: center; color: var(--soft); border-bottom: 1px solid var(--rule); }
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .5rem; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+p { margin: 0 0 .75rem; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+button, .button {
+  display: inline-block; min-height: 2.75rem; padding: .6rem 1.1rem; border: 1px solid var(--accent); border-radius: 6px;
+  background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+button small { display: block; font-weight: 400; }
+button.quiet, .button.quiet { background: transparent; color: var(--accent); border-color: var(--rule); }
+button:disabled { opacity: .55; cursor: default; }
+label { display: block; margin-bottom: 1rem; font-weight: 600; }
+input, textarea {
+  display: block; width: 100%; min-height: 2.75rem; margin-top: .3rem; padding: .55rem .7rem; font: inherit; font-weight: 400;
+  color: var(--ink); background: var(--sheet); border: 1px solid var(--soft); border-radius: 6px;
+}
+fieldset { border: 0; margin: 0 0 1rem; padding: 0; min-width: 0; }
+legend { font-weight: 600; padding: 0; }
+.line { display: grid; grid-template-columns: 1fr 7rem auto; gap: .5rem; margin-bottom: .5rem; align-items: end; }
+.choices { display: flex; flex-wrap: wrap; gap: .6rem; }
+.error { color: var(--error); font-weight: 600; margin-top: .75rem; }
+
+.bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; margin-bottom: 1.5rem; }
+.big { font-size: 1.5rem; font-variant-numeric: tabular-nums; margin: 0; }
+.columns { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 52rem) { .columns { grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); } }
+.panel, .sheet, .pay { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 1.25rem; }
+.invoices { list-style: none; margin: 0 0 2rem; padding: 0; border-top: 1px solid var(--rule); }
+.invoices a {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; padding: .8rem .25rem; color: inherit;
+  text-decoration: none; border-bottom: 1px solid var(--rule);
+}
+.invoices a:hover .name { text-decoration: underline; }
+.name { font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.amount { font-variant-numeric: tabular-nums; }
+.due { color: var(--soft); font-size: .9rem; }
+
+table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+td, th { padding: .5rem 0; text-align: left; font-weight: 400; vertical-align: top; overflow-wrap: anywhere; }
+tr { border-bottom: 1px solid var(--rule); }
+td:last-child { text-align: right; padding-left: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.total > * { font-weight: 700; font-size: 1.15rem; }
+.note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.proof { margin: 1.25rem 0 0; font-size: .85rem; }
+.proof dt { color: var(--soft); }
+.proof dd { margin: 0 0 .6rem; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+
+/* The answer to "is this safe to pay?" is the biggest thing on the page. */
+.banner { padding: 1.25rem; border-radius: 8px; color: #fff; margin-bottom: 1rem; }
+.banner h1 { font-size: 2.25rem; }
+.banner p:last-child { margin-bottom: 0; }
+.banner.ok { background: var(--ok); }
+.banner.stop { background: var(--stop); }
+.banner.wait { background: var(--wait); }
+.banner button { background: #fff; color: #14211d; border-color: #fff; }
+.sheet header { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.sheet .right { text-align: right; }
+.label { color: var(--soft); font-size: .85rem; margin: 0; }
+.caution { background: var(--caution); color: var(--on-caution); padding: .9rem 1rem; border-radius: 6px; }
+.pay { margin-top: 1rem; }
+.pay p[role="status"] { margin: .75rem 0 0; }
+.receipt { font-weight: 600; }
+.phone { margin-top: 1rem; }
+.phone summary { cursor: pointer; min-height: 2.75rem; padding: .6rem 0; }
+.qr { width: 14rem; max-width: 100%; background: #fff; border-radius: 6px; overflow: hidden; margin-bottom: 1rem; }
+.qr svg { display: block; width: 100%; height: auto; }

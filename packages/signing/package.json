@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./signing.mjs",
+  "exports": { ".": { "types": "./signing.d.mts", "default": "./signing.mjs" } },
   "scripts": {
     "test": "node --test test/signing.test.mjs",
     "test:testnet": "node --test test/testnet.test.mjs"

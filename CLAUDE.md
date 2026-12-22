@@ -26,10 +26,20 @@ Run in the repo root:
 
 - `npm test`
 - `npm run test:testnet` compares our signed bytes with the deployed contract
+- `npm run keep-alive:testnet` reports and extends the vault's storage lifetime
 - `npm run pay:testnet` pays a real test invoice and proves an altered copy fails
+
+Run in `apps/web`: `npm run db:setup`, `npm run dev`, `npm run typecheck`,
+`npm run build && npm run test:e2e`. Settings are in `.env.example`.
 
 ## Rules
 
+- **Pay links use a random token, never the invoice ID.** The ID is public onchain after a
+  payment, and the pay page shows private details.
+- **The payer's browser does the checking** (`lib/verify.ts`), against Stellar only. If it
+  can't finish, it must never say verified.
+- **Rent is the merchant's to pay.** Don't extend storage inside `pay_invoice`: the next
+  customer would be charged for it.
 - **The vault can't see a direct transfer.** Tokens sent straight to a W address run
   the token contract, not ours, and no signature is checked. The indexer must catch
   them. The pay page always calls `pay_invoice`.

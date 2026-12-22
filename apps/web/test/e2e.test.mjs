@@ -1,0 +1,224 @@
+// The whole journey in a real browser, with real testnet payments.
+// Needs: npm run build, npm run db:setup, and .env.local. Spends free test XLM only.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { after, before, test } from "node:test";
+import { createRequire } from "node:module";
+import { Contract, Keypair, Networks, TransactionBuilder, nativeToScVal, rpc } from "@stellar/stellar-sdk";
+import {
+  buildMessage, hashDetails, keysFromSeed, networkId, newInvoiceId, signInvoice,
+} from "@invoice-vault/signing";
+
+const { chromium } = createRequire(import.meta.url)("playwright"); // npm i -g playwright, or a preinstalled one
+const PORT = 3111;
+const BASE = `http://localhost:${PORT}`;
+const SHOTS = process.env.SHOTS; // folder for screenshots, optional
+let app, browser, merchant, payer, wallet;
+const shot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+
+// Stands in for the Varial extension by answering the messages its SDK sends.
+async function installWallet(context) {
+  await context.exposeBinding("walletSign", (_, xdr) => {
+    const tx = TransactionBuilder.fromXDR(xdr, Networks.TESTNET);
+    tx.sign(wallet);
+    return tx.toXDR();
+  });
+  await context.addInitScript(({ address, networkPassphrase }) => {
+    window.addEventListener("message", async ({ data }) => {
+      if (data?.source !== "FREIGHTER_EXTERNAL_MSG_REQUEST") return;
+      const answer = {
+        REQUEST_CONNECTION_STATUS: () => ({ isConnected: true }),
+        REQUEST_ACCESS: () => ({ publicKey: address }),
+        REQUEST_NETWORK: () => ({ network: "TESTNET", networkPassphrase }),
+        REQUEST_NETWORK_DETAILS: () => ({ networkDetails: { network: "TESTNET", networkPassphrase } }),
+        SUBMIT_TRANSACTION: async () => ({
+          signedTransaction: await window.walletSign(data.transactionXdr), signerAddress: address,
+        }),
+      }[data.type];
+      if (answer) {
+        window.postMessage(
+          { source: "FREIGHTER_EXTERNAL_MSG_RESPONSE", messagedId: data.messageId, ...(await answer()) },
+          window.location.origin,
+        );
+      }
+    });
+  }, { address: wallet.publicKey(), networkPassphrase: Networks.TESTNET });
+}
+
+before(async () => {
+  wallet = Keypair.random();
+  app = spawn("npx", ["next", "start", "-p", String(PORT)], { stdio: ["ignore", "ignore", "inherit"], detached: true });
+  const up = (async () => {
+    for (let i = 0; i < 100; i++) {
+      if (await fetch(`${BASE}/login`).then((r) => r.ok, () => false)) return;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new Error("The app didn't start");
+  })();
+  const funded = new rpc.Server("https://soroban-testnet.stellar.org").fundAddress(wallet.publicKey());
+  [browser] = await Promise.all([chromium.launch(), up, funded]);
+  merchant = await browser.newContext({ deviceScaleFactor: 2 });
+  payer = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await installWallet(payer);
+});
+
+after(async () => {
+  await browser?.close();
+  if (app) process.kill(-app.pid);
+});
+
+test("merchant pages need a sign in", async () => {
+  for (const path of ["/", "/invoices/1", "/invoices/1/file"]) {
+    const response = await fetch(BASE + path, { redirect: "manual" });
+    assert.equal(response.status, 307, path);
+    assert.match(response.headers.get("location"), /\/login$/);
+  }
+  const forged = await fetch(BASE, { redirect: "manual", headers: { cookie: `merchant=9999999999.${"0".repeat(64)}` } });
+  assert.equal(forged.status, 307);
+});
+
+test("create, share, part-pay, pay, and refuse altered copies", async () => {
+  // Merchant signs in and creates an invoice.
+  const page = await merchant.newPage();
+  await page.goto(BASE);
+  await page.getByLabel("Password").fill("not the password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("That password isn't right.").waitFor();
+  await page.getByLabel("Password").fill(process.env.DASHBOARD_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Customer").fill("Lantern Books");
+  await page.getByLabel("Item 1 description").fill("Shop sign design");
+  await page.getByLabel("Item 1 amount in XLM").fill("37.5");
+  await page.getByRole("button", { name: "Add an item" }).click();
+  await page.getByLabel("Item 2 description").fill("Delivery");
+  await page.getByLabel("Item 2 amount in XLM").fill("12.50");
+  await page.getByText("Total 50.00 XLM").waitFor();
+  await page.getByRole("button", { name: "Create and sign" }).click();
+  await page.waitForURL(/\/invoices\/\d+$/);
+  const id = page.url().split("/").pop();
+  const link = await page.getByRole("link", { name: "Open pay page" }).getAttribute("href");
+  await shot(page, "invoice");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download signed file" }).click(),
+  ]);
+  const file = JSON.parse(readFileSync(await download.path(), "utf8"));
+  assert.equal(file.id, id);
+  await page.goto(BASE);
+  await page.getByText("Lantern Books").first().waitFor();
+  await shot(page, "dashboard");
+
+  // The ID is public onchain, so it must not open the invoice.
+  assert.equal((await fetch(`${BASE}/pay/${id}`)).status, 404);
+
+  // Payer opens the link on a phone and pays in two parts.
+  const phone = await payer.newPage();
+  const errors = [];
+  phone.on("pageerror", (e) => errors.push(e.message));
+  await phone.goto(link);
+  await phone.getByRole("heading", { name: "Verified" }).waitFor();
+  await phone.getByText("You haven't paid this vault").waitFor();
+  await shot(phone, "pay-verified");
+
+  const pay = async (amount) => {
+    await phone.getByLabel("Amount in XLM").fill(amount);
+    await phone.getByRole("button", { name: "See the fee" }).click();
+    await phone.getByRole("button", { name: /^Pay \d/ }).click();
+  };
+  await phone.getByRole("button", { name: /^Varial/ }).click();
+  await phone.getByLabel("Amount in XLM").fill("50.0000001");
+  await phone.getByRole("button", { name: "See the fee" }).click();
+  await phone.getByText("Only 50.00 XLM is left to pay.").waitFor();
+  await pay("20");
+  await phone.getByText("30.00 XLM").first().waitFor({ timeout: 45_000 });
+  await phone.getByRole("heading", { name: "Verified" }).waitFor();
+  assert.equal(await phone.getByText("You haven't paid this vault").count(), 0);
+  await shot(phone, "pay-part");
+  await phone.getByRole("button", { name: /^Varial/ }).click();
+  await pay("30");
+  await phone.getByRole("heading", { name: "Paid", exact: true }).waitFor({ timeout: 45_000 });
+  await shot(phone, "pay-paid");
+
+  // Files: the real one reads as paid, and every altered copy says do not pay.
+  await phone.goto(`${BASE}/check`);
+  const open = (content) =>
+    phone.getByLabel("Choose an invoice file").setInputFiles({
+      name: "invoice.json", mimeType: "application/json", buffer: Buffer.from(content),
+    });
+  await open(JSON.stringify(file));
+  await phone.getByRole("heading", { name: "Paid", exact: true }).waitFor();
+
+  const flip = (hex) => (hex[0] === "0" ? "1" : "0") + hex.slice(1);
+  const altered = {
+    amount: { ...file, amount: "5000000000" },
+    id: { ...file, id: "12345" },
+    expiry: { ...file, expiresAt: String(BigInt(file.expiresAt) + 86400n) },
+    details: { ...file, details: file.details.replace("Harbour", "Harbor") },
+    salt: { ...file, salt: flip(file.salt) },
+    signature: { ...file, signature: (file.signature[0] === "A" ? "B" : "A") + file.signature.slice(1) },
+    vault: { ...file, vault: file.token },
+    missing: { ...file, signature: undefined },
+  };
+  for (const [name, copy] of Object.entries(altered)) {
+    assert.notDeepEqual(copy, file, name);
+    await open(JSON.stringify(file));
+    await phone.getByRole("heading", { name: "Paid", exact: true }).waitFor();
+    await open(JSON.stringify(copy));
+    await phone.getByRole("heading", { name: "Do not pay" }).waitFor();
+    assert.equal(await phone.getByRole("button", { name: /^(Varial|Albedo|Pay)/ }).count(), 0, name);
+    if (name === "amount") await shot(phone, "do-not-pay");
+  }
+  // A slow check of the good file must not overwrite the verdict on an altered one.
+  let hold = true;
+  await phone.route("https://soroban-testnet.stellar.org/**", async (route) => {
+    if (hold) { hold = false; await new Promise((r) => setTimeout(r, 4_000)); }
+    await route.continue();
+  });
+  await open(JSON.stringify(file));
+  await open(JSON.stringify(altered.amount));
+  await phone.getByRole("heading", { name: "Do not pay" }).waitFor();
+  await new Promise((r) => setTimeout(r, 7_000));
+  assert.equal(await phone.getByRole("heading", { name: "Do not pay" }).count(), 1);
+  await phone.unroute("https://soroban-testnet.stellar.org/**");
+
+  // Genuine invoices that can't be paid any more.
+  const resign = (changes) => {
+    const copy = { ...file, ...changes };
+    const message = buildMessage(networkId(Networks.TESTNET), copy.vault, {
+      id: BigInt(copy.id), token: copy.token, amount: BigInt(copy.amount), expires_at: BigInt(copy.expiresAt),
+      details_hash: hashDetails(copy.details, Uint8Array.from(Buffer.from(copy.salt, "hex"))),
+    });
+    const { secretKey } = keysFromSeed(Uint8Array.from(Buffer.from(process.env.INVOICE_KEY_SEED, "hex")));
+    return { ...copy, signature: Buffer.from(signInvoice(message, secretKey)).toString("base64") };
+  };
+  await open(JSON.stringify(resign({ id: String(newInvoiceId()), expiresAt: "1700000000" })));
+  await phone.getByRole("heading", { name: "Expired" }).waitFor();
+  // Voiding needs the vault owner, so this part only runs when OWNER_SECRET is set.
+  if (process.env.OWNER_SECRET) {
+    const cancelled = resign({ id: String(newInvoiceId()) });
+    await open(JSON.stringify(cancelled));
+    await phone.getByRole("heading", { name: "Verified" }).waitFor();
+    const owner = Keypair.fromSecret(process.env.OWNER_SECRET);
+    const server = new rpc.Server("https://soroban-testnet.stellar.org");
+    const tx = await server.prepareTransaction(
+      new TransactionBuilder(await server.getAccount(owner.publicKey()), { fee: "200", networkPassphrase: Networks.TESTNET })
+        .addOperation(new Contract(file.vault).call("void_invoice", nativeToScVal(BigInt(cancelled.id), { type: "u64" })))
+        .setTimeout(60).build(),
+    );
+    tx.sign(owner);
+    const { hash } = await server.sendTransaction(tx);
+    assert.equal((await server.pollTransaction(hash, { attempts: 30 })).status, "SUCCESS");
+    await open(JSON.stringify(cancelled));
+    await phone.getByRole("heading", { name: "Cancelled" }).waitFor();
+  }
+
+  await open("not json");
+  await phone.getByRole("heading", { name: "Do not pay" }).waitFor();
+
+  // If Stellar can't be reached, it must not say verified.
+  await phone.route("https://soroban-testnet.stellar.org/**", (route) => route.abort());
+  await open(JSON.stringify(file));
+  await phone.getByRole("heading", { name: "Couldn't check this invoice" }).waitFor();
+  assert.deepEqual(errors, []);
+});

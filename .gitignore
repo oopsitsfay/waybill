@@ -12,3 +12,5 @@ node_modules/
 *.secret
 .stellar/
 secrets/
+next-env.d.ts
+*.tsbuildinfo

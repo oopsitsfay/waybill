@@ -1,8 +1,11 @@
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Address, StrKey, hash, nativeToScVal } from "@stellar/stellar-sdk";
 
-const INVOICE_CTX = new TextEncoder().encode("invoice-vault/invoice/v1");
-const PAYOUT_CTX = new TextEncoder().encode("invoice-vault/payout/v1");
+// Runs in browsers too, so no Node Buffer here.
+const utf8 = (text) => new TextEncoder().encode(text);
+
+const INVOICE_CTX = utf8("invoice-vault/invoice/v1");
+const PAYOUT_CTX = utf8("invoice-vault/payout/v1");
 
 const FIELD_TYPES = {
   id: ["symbol", "u64"], nonce: ["symbol", "u64"], expires_at: ["symbol", "u64"],
@@ -28,11 +31,11 @@ export function toStruct(fields) {
 }
 
 // networkId = sha256 of the network passphrase (32 bytes)
-export const networkId = (passphrase) => new Uint8Array(hash(Buffer.from(passphrase)));
+export const networkId = (passphrase) => new Uint8Array(hash(utf8(passphrase)));
 
 // The same bytes as the contract's invoice_message and payout_message.
 export function buildMessage(networkId, vault, fields) {
-  const tuple = nativeToScVal([Buffer.from(networkId), new Address(vault), toStruct(fields)]);
+  const tuple = nativeToScVal([networkId, new Address(vault), toStruct(fields)]);
   return new Uint8Array(tuple.toXDR());
 }
 
@@ -59,19 +62,29 @@ export const newSalt = () => crypto.getRandomValues(new Uint8Array(32));
 export function hashDetails(text, salt) {
   if (typeof text !== "string") throw new TypeError("details must be text");
   if (salt.length !== 32) throw new TypeError("salt must be 32 bytes");
-  return new Uint8Array(hash(Buffer.concat([salt, Buffer.from(text, "utf8")])));
+  const body = utf8(text);
+  const bytes = new Uint8Array(32 + body.length);
+  bytes.set(salt);
+  bytes.set(body, 32);
+  return new Uint8Array(hash(bytes));
 }
+
+// A short form of a public key that people can compare: 32 hex characters.
+export const fingerprint = (publicKey) =>
+  Array.from(hash(publicKey).slice(0, 16), (b) => b.toString(16).padStart(2, "0"))
+    .join("").toUpperCase().match(/.{4}/g).join(" ");
 
 // Vault contract (C...) + invoice ID = the invoice's own address (W...)
 export function invoiceAddress(vault, id) {
-  const raw = Buffer.alloc(40);
-  Buffer.from(StrKey.decodeContract(vault)).copy(raw, 0);
-  raw.writeBigUInt64BE(id, 32);
-  return StrKey.encodeMuxedContract(new Uint8Array(raw));
+  if (typeof id !== "bigint" || id < 0n || id >= 2n ** 64n) throw new RangeError("id must be a 64-bit BigInt");
+  const raw = new Uint8Array(40);
+  raw.set(StrKey.decodeContract(vault));
+  new DataView(raw.buffer).setBigUint64(32, id);
+  return StrKey.encodeMuxedContract(raw);
 }
 
 // The reverse: W... back to its vault and invoice ID.
 export function parseInvoiceAddress(address) {
-  const raw = Buffer.from(StrKey.decodeMuxedContract(address));
-  return { vault: StrKey.encodeContract(raw.subarray(0, 32)), id: raw.readBigUInt64BE(32) };
+  const raw = Uint8Array.from(StrKey.decodeMuxedContract(address));
+  return { vault: StrKey.encodeContract(raw.slice(0, 32)), id: new DataView(raw.buffer).getBigUint64(32) };
 }

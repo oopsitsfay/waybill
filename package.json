@@ -15,6 +15,7 @@
     "@stellar/stellar-sdk": "17.5.0"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ]
 }

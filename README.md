@@ -4,7 +4,7 @@ Invoices on Stellar that can't be quietly altered. Each invoice has its own addr
 a post-quantum signature (ML-DSA-65) from the merchant, and the vault contract checks
 that signature before it takes a payment.
 
-**Status:** stage 2 of 6, the contract and signing. It is not audited. Don't put real money in it.
+**Status:** stage 3 of 6: the contract, signing, dashboard and pay page. It is not audited. Don't put real money in it.
 
 ## Setup
 
@@ -55,7 +55,29 @@ Uploading can be expensive: when testnet holds more state than its target, rent 
 22 December 2026 the upload cost about 3,900 test XLM. The script pays through a fee-bump
 when it has to, and stops if one transaction would cost more than `MAX_FEE_XLM` (5,000).
 
+## Run the app
+
+You need Postgres. Copy `apps/web/.env.example` to `apps/web/.env.local` and fill it in.
+
+```bash
+cd apps/web
+npm run db:setup
+npm run dev
+```
+
+- `/` is the merchant dashboard, behind a password.
+- `/pay/<token>` is the public pay page. The browser checks the invoice against the
+  vault on Stellar itself, so it doesn't rely on our server being honest.
+- `/check` does the same for an invoice file, such as one that arrived by email.
+
+`npm run build && npm run test:e2e` runs the whole journey in a browser and pays a real
+testnet invoice. It needs Playwright installed globally, with `NODE_PATH=$(npm root -g)`.
+It signs through a stand-in for the Varial extension, not a real wallet.
+
 ## Known gaps
+
+- The dashboard doesn't show payment status yet. That's stage 4.
+- The dashboard has one shared password and no limit on attempts, so use a long random one.
 
 - One token per vault.
 - Keys can't be changed after deployment.
