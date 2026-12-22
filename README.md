@@ -74,6 +74,12 @@ npm run dev
 testnet invoice. It needs Playwright installed globally, with `NODE_PATH=$(npm root -g)`.
 It signs through a stand-in for the Varial extension, not a real wallet.
 
+### On Vercel
+
+Create a project with `apps/web` as its root directory, connect a Neon database to it, and
+add the other settings from `.env.example`. Each build creates or updates the tables and
+checks that the invoice key matches the vault. Never add the payout seed.
+
 ## Known gaps
 
 - The dashboard doesn't show payment status yet. That's stage 4.
