@@ -1,5 +1,6 @@
 // The whole journey in a real browser, with real testnet payments.
 // Needs: npm run build, npm run db:setup, and .env.local. Spends free test XLM only.
+// Set BASE_URL to test a site that is already online. That adds an invoice to its database.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import {
 
 const { chromium } = createRequire(import.meta.url)("playwright"); // npm i -g playwright, or a preinstalled one
 const PORT = 3111;
-const BASE = `http://localhost:${PORT}`;
+const BASE = process.env.BASE_URL || `http://localhost:${PORT}`;
 const SHOTS = process.env.SHOTS; // folder for screenshots, optional
 let app, browser, merchant, payer, wallet;
 const shot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
@@ -48,7 +49,7 @@ async function installWallet(context) {
 
 before(async () => {
   wallet = Keypair.random();
-  app = spawn("npx", ["next", "start", "-p", String(PORT)], { stdio: ["ignore", "ignore", "inherit"], detached: true });
+  if (!process.env.BASE_URL) app = spawn("npx", ["next", "start", "-p", String(PORT)], { stdio: ["ignore", "ignore", "inherit"], detached: true });
   const up = (async () => {
     for (let i = 0; i < 100; i++) {
       if (await fetch(`${BASE}/login`).then((r) => r.ok, () => false)) return;
@@ -154,7 +155,7 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
     amount: { ...file, amount: "5000000000" },
     id: { ...file, id: "12345" },
     expiry: { ...file, expiresAt: String(BigInt(file.expiresAt) + 86400n) },
-    details: { ...file, details: file.details.replace("Harbour", "Harbor") },
+    details: { ...file, details: file.details.replace("Shop sign", "Shop sigh") },
     salt: { ...file, salt: flip(file.salt) },
     signature: { ...file, signature: (file.signature[0] === "A" ? "B" : "A") + file.signature.slice(1) },
     vault: { ...file, vault: file.token },

@@ -80,6 +80,9 @@ Create a project with `apps/web` as its root directory, connect a Neon database 
 add the other settings from `.env.example`. Each build creates or updates the tables and
 checks that the invoice key matches the vault. Never add the payout seed.
 
+The test site is https://waybill-psi.vercel.app. To run the browser test against it, set
+`BASE_URL` to that address. Pushes to `claude/` branches don't publish by themselves.
+
 ## Known gaps
 
 - The dashboard doesn't show payment status yet. That's stage 4.
