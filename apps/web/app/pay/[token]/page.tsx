@@ -12,7 +12,7 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
   const url = await payUrl(invoice.link_token);
   return (
     <div className="narrow">
-      <PayInvoice document={toDocument(invoice)} />
+      <PayInvoice document={toDocument(invoice)} sample={invoice.link_token === process.env.DEMO_PAY_TOKEN} />
       <details className="phone">
         <summary>Pay on your phone instead</summary>
         <div className="qr" role="img" aria-label="QR code for this page" dangerouslySetInnerHTML={{ __html: await qrSvg(url) }} />

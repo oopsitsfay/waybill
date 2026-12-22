@@ -16,6 +16,7 @@ const PORT = 3111;
 const BASE = process.env.BASE_URL || `http://localhost:${PORT}`;
 const SHOTS = process.env.SHOTS; // folder for screenshots, optional
 let app, browser, merchant, payer, wallet;
+let albedoAnswers = true;
 const shot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 
 // Stands in for the Varial extension by answering the messages its SDK sends.
@@ -45,6 +46,18 @@ async function installWallet(context) {
       }
     });
   }, { address: wallet.publicKey(), networkPassphrase: Networks.TESTNET });
+  // Stands in for Albedo's window. The real Albedo SDK opens it and talks to it.
+  await context.route("https://albedo.link/**", (route) => route.fulfill({
+    contentType: "text/html",
+    body: `<script>
+      addEventListener("message", async ({ data }) => {
+        const answer = data.intent === "tx"
+          ? { signed_envelope_xdr: await walletSign(data.xdr) } : { pubkey: "${wallet.publicKey()}" };
+        opener.postMessage({ albedoIntentResult: { __reqid: data.__reqid, intent: data.intent, ...answer } }, "*");
+      });
+      if (${albedoAnswers}) opener.postMessage({ albedo: { protocol: 3 } }, "*");
+    </script>`,
+  }));
 }
 
 before(async () => {
@@ -160,8 +173,26 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   await phone.getByRole("heading", { name: "Verified" }).waitFor();
   assert.equal(await phone.getByText("You haven't paid this vault").count(), 0);
   await shot(phone, "pay-part");
-  await phone.getByRole("button", { name: /^Varial/ }).click();
-  await pay("30");
+
+  // A blocked or closed Albedo window must not leave the page stuck.
+  const albedo = phone.getByRole("button", { name: /^Albedo/ });
+  await phone.evaluate(() => { window.realOpen = window.open; window.open = () => null; });
+  await albedo.click();
+  await phone.getByText("Your browser blocked the Albedo window.").waitFor();
+  await phone.evaluate(() => { window.open = window.realOpen; });
+  albedoAnswers = false;
+  const [popup] = await Promise.all([phone.waitForEvent("popup"), albedo.click()]);
+  await popup.close();
+  await phone.getByText("The Albedo window was closed.").waitFor();
+  albedoAnswers = true;
+  await albedo.click();
+  await pay("10");
+  await phone.getByText("20.00 XLM").first().waitFor({ timeout: 45_000 });
+
+  // The rest comes from the test wallet, which needs nothing installed.
+  await phone.getByRole("button", { name: /^Test wallet/ }).click();
+  await phone.getByLabel("Amount in XLM").waitFor({ timeout: 45_000 });
+  await pay("20");
   await phone.getByRole("heading", { name: "Paid", exact: true }).waitFor({ timeout: 45_000 });
   await shot(phone, "pay-paid");
 
@@ -191,7 +222,7 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
     await phone.getByRole("heading", { name: "Paid", exact: true }).waitFor();
     await open(JSON.stringify(copy));
     await phone.getByRole("heading", { name: "Do not pay" }).waitFor();
-    assert.equal(await phone.getByRole("button", { name: /^(Varial|Albedo|Pay)/ }).count(), 0, name);
+    assert.equal(await phone.getByRole("button", { name: /^(Varial|Albedo|Test|Pay)/ }).count(), 0, name);
     if (name === "amount") await shot(phone, "do-not-pay");
   }
   // A slow check of the good file must not overwrite the verdict on an altered one.

@@ -6,7 +6,7 @@ import type { InvoiceDocument } from "@/lib/document";
 import { formatAmount, formatDate, parseAmount, shorten } from "@/lib/format";
 import { preparePayment, submitPayment } from "@/lib/pay";
 import { verify, type Verdict } from "@/lib/verify";
-import { connectAlbedo, connectVarial, type Wallet } from "@/lib/wallet";
+import { connectAlbedo, connectVarial, createTestWallet, loadAlbedo, type Wallet } from "@/lib/wallet";
 
 type Checked = Extract<Verdict, { invoice: InvoiceDocument }>;
 
@@ -15,7 +15,7 @@ const knownVaults = (): string[] => {
   try { return JSON.parse(localStorage.getItem(KNOWN_VAULTS) ?? "[]"); } catch { return []; }
 };
 
-export default function PayInvoice({ document }: { document: unknown }) {
+export default function PayInvoice({ document, sample = false }: { document: unknown; sample?: boolean }) {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
 
@@ -62,6 +62,7 @@ export default function PayInvoice({ document }: { document: unknown }) {
         <PayForm
           key={verdict.paid.toString()}
           verdict={verdict}
+          sample={sample}
           onPaid={async (hash) => {
             localStorage.setItem(KNOWN_VAULTS, JSON.stringify([...new Set([...knownVaults(), verdict.invoice.vault])]));
             setReceipt(hash);
@@ -152,7 +153,7 @@ function Sheet({ verdict }: { verdict: Checked }) {
   );
 }
 
-function PayForm({ verdict, onPaid }: { verdict: Checked; onPaid: (hash: string) => Promise<void> }) {
+function PayForm({ verdict, sample, onPaid }: { verdict: Checked; sample: boolean; onPaid: (hash: string) => Promise<void> }) {
   const left = verdict.amount - verdict.paid;
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [amount, setAmount] = useState(formatAmount(left).replaceAll(",", ""));
@@ -171,7 +172,9 @@ function PayForm({ verdict, onPaid }: { verdict: Checked; onPaid: (hash: string)
     setBusy("");
   }
 
-  const connect = (how: () => Promise<Wallet>) => run("Waiting for your wallet", async () => setWallet(await how()));
+  useEffect(() => { loadAlbedo().catch(() => { /* tried again on tap */ }); }, []);
+
+  const connect = (how: () => Promise<Wallet>, label = "Waiting for your wallet") => run(label, async () => setWallet(await how()));
 
   const review = () =>
     run("Working out the fee", async () => {
@@ -193,7 +196,13 @@ function PayForm({ verdict, onPaid }: { verdict: Checked; onPaid: (hash: string)
       {!wallet ? (
         <>
           <h2>Pay with a wallet</h2>
+          {sample && <p>This sample is shared by everyone. Please leave it unpaid, so the next visitor can see it too.</p>}
           <div className="choices">
+            {!sample && (
+              <button disabled={!!busy} onClick={() => connect(createTestWallet, "Getting free test XLM")}>
+                Test wallet<small>Free, nothing to install</small>
+              </button>
+            )}
             <button disabled={!!busy} onClick={() => connect(connectAlbedo)}>Albedo<small>Works on phones</small></button>
             <button disabled={!!busy} onClick={() => connect(connectVarial)}>Varial<small>Was Freighter</small></button>
           </div>

@@ -73,7 +73,8 @@ npm run dev
 
 `npm run build && npm run test:e2e` runs the whole journey in a browser and pays a real
 testnet invoice. It needs Playwright installed globally, with `NODE_PATH=$(npm root -g)`.
-It signs through a stand-in for the Varial extension, not a real wallet.
+Varial and Albedo are stand-ins there. The test wallet is the real one: a throwaway account
+in the browser with free test XLM, so anyone can try paying with nothing installed.
 
 ### On Vercel
 
