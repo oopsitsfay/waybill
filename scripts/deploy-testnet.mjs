@@ -3,12 +3,16 @@
 // and never printed. The two ML-DSA keys are public keys.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { Address, Asset, Keypair, Operation, contract, nativeToScVal } from "@stellar/stellar-sdk";
+import { Address, Asset, Keypair, Operation, StrKey, contract, nativeToScVal } from "@stellar/stellar-sdk";
 import { RPC_URL, hexFile, networkPassphrase, path, required, send, server } from "./lib/testnet.mjs";
 
 const DAILY_LIMIT = BigInt(process.env.DAILY_LIMIT ?? 100_0000000); // 100 XLM
 
-const owner = Keypair.fromSecret(required("OWNER_SECRET"));
+const deployer = Keypair.fromSecret(required("OWNER_SECRET")); // pays for the deployment
+// Who controls the vault. Set it to a passkey account from the Pay out page, or leave it out to use the deployer.
+const owner = process.env.VAULT_OWNER ?? deployer.publicKey();
+if (!StrKey.isValidContract(owner) && !StrKey.isValidEd25519PublicKey(owner)) throw new Error("VAULT_OWNER isn't a Stellar address");
+const recordFile = process.env.RECORD_FILE ?? path("deployments/testnet.json");
 const invoiceKey = hexFile("INVOICE_KEY_FILE", 1952);
 const payoutKey = hexFile("PAYOUT_KEY_FILE", 1952);
 if (invoiceKey.equals(payoutKey)) throw new Error("Use two different ML-DSA keys");
@@ -19,18 +23,18 @@ const token = Asset.native().contractId(networkPassphrase);
 
 const alreadyUploaded = await server.getContractWasmByHash(wasmHash).then(() => true, () => false);
 if (alreadyUploaded) console.log("Code is already on the network");
-else await send("Upload", owner, () => Operation.uploadContractWasm({ wasm }));
+else await send("Upload", deployer, () => Operation.uploadContractWasm({ wasm }));
 
 // One salt for the whole run: a new one would change the address after simulation.
 const salt = randomBytes(32);
-const deployed = await send("Deploy", owner, (auth) =>
+const deployed = await send("Deploy", deployer, (auth) =>
   Operation.createCustomContract({
     auth,
     salt,
-    address: new Address(owner.publicKey()),
+    address: new Address(deployer.publicKey()),
     wasmHash,
     constructorArgs: [
-      new Address(owner.publicKey()).toScVal(),
+      new Address(owner).toScVal(),
       nativeToScVal(invoiceKey),
       nativeToScVal(payoutKey),
       new Address(token).toScVal(),
@@ -44,7 +48,7 @@ const vault = Address.fromScVal(deployed.value).toString();
 const client = await contract.Client.from({
   rpcUrl: RPC_URL,
   networkPassphrase,
-  publicKey: owner.publicKey(),
+  publicKey: deployer.publicKey(),
   contractId: vault,
 });
 const storedKey = (await client.invoice_key()).result;
@@ -54,7 +58,8 @@ if ((await client.nonce()).result !== 0n) throw new Error("Unexpected nonce");
 const record = {
   network: "testnet",
   vault,
-  owner: owner.publicKey(),
+  owner,
+  deployer: deployer.publicKey(),
   token,
   dailyLimit: DAILY_LIMIT.toString(),
   wasmSha256: wasmHash.toString("hex"),
@@ -62,5 +67,5 @@ const record = {
   deployLedger: deployed.ledger,
 };
 mkdirSync(path("deployments"), { recursive: true });
-writeFileSync(path("deployments/testnet.json"), JSON.stringify(record, null, 2) + "\n");
+writeFileSync(recordFile, JSON.stringify(record, null, 2) + "\n");
 console.log(`Vault: ${vault}`);

@@ -4,14 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import { submitCall, type Ready } from "@/lib/call";
 import { explorer } from "@/lib/config";
 import { formatAmount, parseAmount, shorten } from "@/lib/format";
+import { approveWithPasskey, loadKit, readPasskey, type Passkey } from "@/lib/passkey";
 import { checkRequest, prepareLarge, prepareSmall, readVault, type VaultState } from "@/lib/payout";
+import MakePasskey from "./MakePasskey";
 import { connectAlbedo, connectVarial, loadAlbedo, openOwnerKey, type Wallet } from "@/lib/wallet";
 
 interface Request { to: string; amount: bigint; large: boolean; ready?: Ready }
 
-export default function Payout() {
+export default function Payout({ business }: { business: string }) {
   const [vault, setVault] = useState<VaultState | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [passkey, setPasskey] = useState<Passkey | null>(null);
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [request, setRequest] = useState<Request | null>(null);
@@ -32,12 +35,13 @@ export default function Payout() {
 
   const load = useCallback(async () => {
     const state = await readVault().catch(() => { throw new Error("Couldn't read the vault from Stellar."); });
+    if (state.owner.startsWith("C")) setPasskey(await readPasskey(state.owner));
     setVault(state);
     return state;
   }, []);
   useEffect(() => {
     void run("Reading the vault", async () => { await load(); });
-    loadAlbedo().catch(() => { /* tried again on tap */ });
+    void Promise.allSettled([loadAlbedo(), loadKit()]); // tried again on tap
   }, [load]);
 
   const connect = (how: () => Promise<Wallet>) =>
@@ -65,11 +69,17 @@ export default function Payout() {
     });
 
   const send = () =>
-    run(`Approve the payout in ${wallet!.name}`, async () => {
+    run(passkey ? "Waiting for your passkey" : `Approve the payout in ${wallet!.name}`, async () => {
       const { ready, amount: units } = request!;
-      const signed = await wallet!.sign(ready!.xdr).finally(() => setRequest(null));
-      setBusy("Sending the payout");
-      const hash = await submitCall(signed);
+      const sending = () => setBusy("Sending the payout");
+      let hash: string;
+      if (passkey) {
+        hash = await approveWithPasskey(ready!.xdr, ready!.ledger, passkey, sending).finally(() => setRequest(null));
+      } else {
+        const signed = await wallet!.sign(ready!.xdr).finally(() => setRequest(null));
+        sending();
+        hash = await submitCall(signed);
+      }
       setSent({ hash, amount: units });
       setTo("");
       setAmount("");
@@ -92,7 +102,7 @@ export default function Payout() {
       )}
       <section className="pay">
         {!vault ? !busy && <button onClick={() => run("Reading the vault", async () => { await load(); })}>Try again</button>
-        : !wallet ? (
+        : !wallet && !passkey ? (
           <>
             <h2>Open the owner&apos;s key</h2>
             <p>Every payout needs the vault&apos;s owner to approve it. Owner: {shorten(vault.owner)}</p>
@@ -135,7 +145,9 @@ export default function Payout() {
             {request.ready && (
               <p>
                 {request.large ? "Signed with the payout key. Now it needs your approval." : "This is a small payout, so it only needs your approval."}
-                {" "}The network fee is up to {formatAmount(request.ready.fee)} XLM, paid by the owner.
+                {" "}{passkey
+                  ? "The network fee is paid for you."
+                  : `The network fee is up to ${formatAmount(request.ready.fee)} XLM, paid by the owner.`}
               </p>
             )}
             <div className="choices">
@@ -161,6 +173,7 @@ export default function Payout() {
         {busy && <p role="status">{busy}…</p>}
         {error && <p className="error" role="alert">{error}</p>}
       </section>
+      {vault && !passkey && <MakePasskey business={business} />}
     </>
   );
 }

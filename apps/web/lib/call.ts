@@ -1,15 +1,16 @@
 // Sends one contract call from the user's wallet. Used to pay invoices and to pay out.
-import { BASE_FEE, Contract, TransactionBuilder, rpc, type Transaction, type xdr } from "@stellar/stellar-sdk";
+import { Account, BASE_FEE, Contract, TransactionBuilder, rpc, type Transaction, type xdr } from "@stellar/stellar-sdk";
 import { PASSPHRASE } from "./config";
-import { server } from "./verify";
+import { NOBODY, server } from "./verify";
 
-export interface Ready { xdr: string; fee: bigint }
+export interface Ready { xdr: string; fee: bigint; ledger: number }
 
 // Tries the call on the network and works out the fee. Moves nothing.
 export async function prepareCall(
   source: string, contract: string, name: string, args: xdr.ScVal[], explain: (error: string) => string,
 ): Promise<Ready> {
-  const account = await server.getAccount(source).catch(() => {
+  // A passkey account can't start a transaction. The relayer does, so any source will do here.
+  const account = source.startsWith("C") ? new Account(NOBODY, "0") : await server.getAccount(source).catch(() => {
     throw new Error("Your wallet's account isn't on testnet yet. Add free test XLM to it first.");
   });
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
@@ -22,7 +23,7 @@ export async function prepareCall(
     throw new Error("Testnet's fees are too high for a wallet payment right now. Try again later.");
   }
   const prepared = rpc.assembleTransaction(tx, simulation).build();
-  return { xdr: prepared.toXDR(), fee: BigInt(prepared.fee) };
+  return { xdr: prepared.toXDR(), fee: BigInt(prepared.fee), ledger: simulation.latestLedger };
 }
 
 export async function submitCall(signedXdr: string): Promise<string> {

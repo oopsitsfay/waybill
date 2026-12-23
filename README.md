@@ -5,7 +5,7 @@ address and is signed by the merchant with a post-quantum signature (ML-DSA). Th
 checks that signature before it takes a payment, so an altered invoice is rejected.
 
 **Status:** stage 5 of 6: the contract, signing, dashboard, pay page, automatic payment status and
-payouts. Still to do in stage 5: a passkey as the vault's owner. It is not audited. Don't put real money in it.
+payouts. A passkey can own a vault. The one on the test site still has an owner key. It is not audited. Don't put real money in it.
 
 ## Setup
 
@@ -93,6 +93,16 @@ and never sent to the server. `npm run test:payouts` in `apps/web` makes real pa
 the owner, and proves the vault refuses a large one with a bad signature. It needs
 `OWNER_SECRET` and `PAYOUT_SEED_FILE`. Don't put those in `.env.local`, and don't run it at the
 same time as `test:e2e`: they use the same vault.
+
+**With a passkey.** "Make a passkey" on that page creates a smart account on Stellar that obeys
+the merchant's fingerprint, face or device PIN. A vault's owner can't be changed, so deploy a new
+vault with `VAULT_OWNER` set to the account's address. `OWNER_SECRET` then only pays for the
+deployment. OpenZeppelin's relayer pays the fees, through `/api/relay`. A passkey only works on
+the web address it was made on. It uses `smart-account-kit`, which hasn't been audited.
+
+To test payouts by passkey, run `test:payouts` with `PASSKEY_FILE` set, which saves a test passkey.
+Deploy a vault for it with `RECORD_FILE` set to a scratch file, so the real record isn't replaced.
+Then set `NEXT_PUBLIC_VAULT` and `NEXT_PUBLIC_VAULT_LEDGER`, build, and run `test:payouts` again.
 
 ### On Vercel
 

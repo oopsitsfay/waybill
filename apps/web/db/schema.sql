@@ -46,3 +46,9 @@ CREATE TABLE IF NOT EXISTS sync_state (
   synced_at timestamptz,       -- last time we were fully caught up
   gap_since timestamptz        -- set if Stellar dropped events before we read them
 );
+
+-- Small secrets the server makes for itself, such as the relayer's free testnet key.
+CREATE TABLE IF NOT EXISTS settings (
+  name  text PRIMARY KEY,
+  value text NOT NULL
+);

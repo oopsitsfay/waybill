@@ -16,7 +16,7 @@ export type Verdict =
       amount: bigint; paid: bigint; expiresAt: bigint;
     };
 
-const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+export const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
 export async function read(contract: string, name: string, ...args: xdr.ScVal[]): Promise<unknown> {
   const tx = new TransactionBuilder(new Account(NOBODY, "0"), { fee: "100", networkPassphrase: PASSPHRASE })
@@ -30,7 +30,7 @@ export async function read(contract: string, name: string, ...args: xdr.ScVal[])
 
 const isMissing = (error: unknown) => (error as { code?: number })?.code === 404;
 
-async function codeHash(vault: string): Promise<string | null> {
+export async function codeHash(vault: string): Promise<string | null> {
   try {
     const { executable } = await server.getContractInstance(vault);
     // Token contracts are built into the network and have no code hash.

@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
-export default function CopyLink({ url }: { url: string }) {
+export default function CopyLink({ url, label = "Copy pay link" }: { url: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); }}>
-      {copied ? "Copied" : "Copy pay link"}
+      {copied ? "Copied" : label}
     </button>
   );
 }

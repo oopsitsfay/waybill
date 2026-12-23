@@ -8,7 +8,8 @@ import { fingerprint, keysFromSeed } from "@invoice-vault/signing";
 const required = (name) => process.env[name] || (() => { throw new Error(`Set ${name}`); })();
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-const { vault, owner } = JSON.parse(read("../../../deployments/testnet.json"));
+const deployment = JSON.parse(read("../../../deployments/testnet.json"));
+const vault = process.env.NEXT_PUBLIC_VAULT || deployment.vault;
 const seed = required("INVOICE_KEY_SEED").trim();
 if (!/^[0-9a-f]{64}$/i.test(seed)) throw new Error("INVOICE_KEY_SEED is not 32 bytes of hex");
 const publicKey = Buffer.from(keysFromSeed(Uint8Array.from(Buffer.from(seed, "hex"))).publicKey);
@@ -16,7 +17,6 @@ const publicKey = Buffer.from(keysFromSeed(Uint8Array.from(Buffer.from(seed, "he
 const client = await contract.Client.from({
   rpcUrl: "https://soroban-testnet.stellar.org",
   networkPassphrase: Networks.TESTNET,
-  publicKey: owner,
   contractId: vault,
 });
 const onchain = Buffer.from((await client.invoice_key()).result);

@@ -9,7 +9,7 @@ import { path, server, simulate, submit } from "./lib/testnet.mjs";
 
 const LEDGERS_PER_DAY = 17_280; // one every 5 seconds
 const days = Number(process.env.DAYS ?? 30);
-const { vault, owner, wasmSha256 } = JSON.parse(readFileSync(path("deployments/testnet.json"), "utf8"));
+const { vault, deployer, wasmSha256 } = JSON.parse(readFileSync(path("deployments/testnet.json"), "utf8"));
 
 const keys = {
   vault: new Contract(vault).getFootprint(),
@@ -30,7 +30,7 @@ for (const [name, key] of Object.entries(keys)) {
 
   const extend = () => Operation.extendFootprintTtl({ extendTo: Math.round(days * LEDGERS_PER_DAY) });
   const footprint = new SorobanDataBuilder().setReadOnly([key]).build();
-  const simulation = await simulate(funder ?? Keypair.fromPublicKey(owner), extend, footprint);
+  const simulation = await simulate(funder ?? Keypair.fromPublicKey(deployer), extend, footprint);
   if (!funder) {
     console.log(`${name}: extending to ${days} days would cost up to ${Number(simulation.fee) / 1e7} XLM`);
     continue;
