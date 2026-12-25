@@ -31,6 +31,25 @@ export async function readPasskey(account: string): Promise<Passkey> {
 const readRule = async (account: string) =>
   (await read(account, "get_context_rule", nativeToScVal(RULE, { type: "u32" }))) as { signers: unknown[][]; policies: unknown[] };
 
+// Says what to do about it. The part in brackets is for whoever is helping.
+function whyNot(error: unknown): string {
+  const { name = "", message = "", cause } = (error ?? {}) as Error;
+  const code = (cause as Error | undefined)?.name ?? name;
+  if (code === "NotAllowedError") {
+    return "Your device didn't make a passkey. It may have been cancelled or timed out, or this device has no screen lock set. (NotAllowedError)";
+  }
+  return `Your device couldn't make a passkey. (${code || "Error"}: ${message.slice(0, 160)})`;
+}
+
+// Browsers inside other apps often can't use passkeys. Returns what's missing, or nothing.
+export async function passkeyProblem(): Promise<string> {
+  if (!window.PublicKeyCredential) {
+    return `This browser can't use passkeys. If you opened this page from inside another app, open ${location.host} in Chrome or Safari instead.`;
+  }
+  const ready = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
+  return ready ? "" : "This device has no fingerprint, face or screen lock set up for this browser. Turn one on in your device's settings, or open this page in Chrome or Safari on your phone.";
+}
+
 export async function createPasskey(name: string): Promise<string> {
   const { MemoryStorage, SmartAccountKit } = await loadKit();
   const kit = new SmartAccountKit({
@@ -39,7 +58,7 @@ export async function createPasskey(name: string): Promise<string> {
   });
   // "required" saves it to the device's password manager, so it reaches the owner's other devices.
   const made = await kit.createWallet("Waxbill", name, { autoSubmit: true, authenticatorSelection: { residentKey: "required" } })
-    .catch(() => { throw new Error("No passkey was made. Try again when you're ready."); });
+    .catch((error) => { throw new Error(whyNot(error)); });
   if (!made.submitResult?.success) {
     console.error(made.submitResult?.error);
     throw new Error("The passkey was made, but its account couldn't be set up on Stellar. Try again.");

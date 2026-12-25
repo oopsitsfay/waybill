@@ -24,7 +24,10 @@ export default async function Dashboard() {
     <>
       <div className="bar">
         <h1>{merchant.name}</h1>
-        <form action={signOutAction}><button className="quiet">Sign out</button></form>
+        <div className="choices">
+          <Link href="/payouts" className="button">Pay out</Link>
+          <form action={signOutAction}><button className="quiet">Sign out</button></form>
+        </div>
       </div>
       <div className="columns">
         <NewInvoice />
@@ -72,7 +75,6 @@ export default async function Dashboard() {
             </form>
           )}
           <h2>Your vault</h2>
-          <p><Link href="/payouts" className="button">Pay out</Link></p>
           <p>Publish both of these on {merchant.website}, so customers can check that an invoice is yours.</p>
           <dl className="proof">
             <dt>Vault</dt><dd>{merchant.vault}</dd>

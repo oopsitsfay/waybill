@@ -57,7 +57,8 @@ after(async () => {
 test("a small payout needs one approval, a large one also needs the payout key", async () => {
   assert.equal((await fetch(`${BASE}/payouts`, { redirect: "manual" })).status, 307);
 
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
   const [errors, leaks] = [[], []];
   page.on("pageerror", (e) => errors.push(e.message));
   // Neither key may leave the browser, in any form we could recognise.
@@ -86,6 +87,8 @@ test("a small payout needs one approval, a large one also needs the payout key",
   await page.goto(`${BASE}/login`);
   await page.getByLabel("Password").fill(process.env.DASHBOARD_PASSWORD);
   await button("Sign in").click();
+  await page.getByRole("link", { name: "Pay out" }).waitFor();
+  await shot("dashboard-top");
   await page.getByRole("link", { name: "Pay out" }).click();
 
   // Only the owner gets further.
@@ -189,6 +192,17 @@ test("a small payout needs one approval, a large one also needs the payout key",
 
   // Make a passkey account for a new vault.
   if (!byPasskey) {
+    // When the device refuses, the page says why.
+    await reader.cdp.send("WebAuthn.setUserVerified", { authenticatorId: reader.authenticatorId, isUserVerified: false });
+    await button("Make a passkey").click();
+    await see("Your device didn't make a passkey.");
+    await reader.cdp.send("WebAuthn.setUserVerified", { authenticatorId: reader.authenticatorId, isUserVerified: true });
+    // Browsers inside other apps have no passkeys at all.
+    const inApp = await context.newPage();
+    await inApp.addInitScript(() => { delete window.PublicKeyCredential; });
+    await inApp.goto(`${BASE}/payouts`);
+    await inApp.getByText("This browser can't use passkeys.").waitFor();
+    await inApp.close();
     await button("Make a passkey").click();
     await see("Your passkey works.");
     await shot("passkey-made");
