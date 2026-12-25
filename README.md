@@ -5,7 +5,7 @@ address and is signed by the merchant with a post-quantum signature (ML-DSA). Th
 checks that signature before it takes a payment, so an altered invoice is rejected.
 
 **Status:** stage 5 of 6: the contract, signing, dashboard, pay page, automatic payment status and
-payouts. A passkey can own a vault. The one on the test site still has an owner key. It is not audited. Don't put real money in it.
+payouts. A passkey owns the vault on the test site. It is not audited. Don't put real money in it.
 
 ## Setup
 

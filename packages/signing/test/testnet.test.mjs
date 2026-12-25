@@ -5,13 +5,13 @@ import { test } from "node:test";
 import { Networks, contract } from "@stellar/stellar-sdk";
 import { buildMessage, networkId, newInvoiceId, newSalt } from "../signing.mjs";
 
-const { vault, owner, token } = JSON.parse(
+const { vault, owner, deployer, token } = JSON.parse(
   readFileSync(new URL("../../../deployments/testnet.json", import.meta.url), "utf8"),
 );
 const client = await contract.Client.from({
   rpcUrl: process.env.RPC_URL ?? "https://soroban-testnet.stellar.org",
   networkPassphrase: Networks.TESTNET,
-  publicKey: owner,
+  publicKey: deployer,
   contractId: vault,
 });
 const id = networkId(Networks.TESTNET);
@@ -29,7 +29,7 @@ test("buildMessage matches invoice_message byte for byte", async () => {
 
 test("buildMessage matches payout_message byte for byte", async () => {
   // To an account (G...) and to a contract (C...).
-  for (const to of [owner, token]) {
+  for (const to of [owner, deployer, token]) {
     const payout = { nonce: 7n, token, to, amount: 500_000_000n, expires_at: 1_800_000_000n };
     same(buildMessage(id, vault, payout), (await client.payout_message({ payout })).result);
   }

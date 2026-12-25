@@ -284,7 +284,7 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   };
   await open(JSON.stringify(resign({ id: String(newInvoiceId()), expiresAt: "1700000000" })));
   await phone.getByRole("heading", { name: "Expired" }).waitFor();
-  // Voiding needs the vault owner, so this part only runs when OWNER_SECRET is set.
+  // Voiding needs the owner's secret key, so this part only runs with OWNER_SECRET, on a vault without a passkey.
   if (process.env.OWNER_SECRET) {
     const cancelled = resign({ id: String(newInvoiceId()) });
     await open(JSON.stringify(cancelled));
