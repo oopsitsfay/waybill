@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
   --paper: #fbfcfb; --sheet: #ffffff; --ink: #151a18; --soft: #55625d; --rule: #dfe5e2;
-  --accent: #0d10e0; --blue: #0d10e0; --pale: #dfe1ff; --seal: #0d10e0; --seal-mark: #fbfcfb; --on-accent: #ffffff; --ok: #0b5d4b; --stop: #a3171b; --wait: #46534e; --caution: #fbf0cf;
-  --on-caution: #4a3800; --error: #a3171b; 
+  --accent: #0d10e0; --blue: #0d10e0; --pale: #dfe1ff; --seal: #0d10e0; --seal-mark: #fbfcfb; --on-accent: #ffffff; --ok: #0b5d4b; --stop: #a3171b; --wait: #46534e; --caution: #eceeff;
+  --on-caution: #05063a; --error: #a3171b; 
   --tall: var(--oswald), "Arial Narrow", system-ui, sans-serif;
   --sans: var(--inter), system-ui, sans-serif;
   --code: var(--mono), ui-monospace, Menlo, Consolas, monospace;

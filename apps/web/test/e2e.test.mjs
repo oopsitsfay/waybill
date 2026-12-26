@@ -169,8 +169,12 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   phone.on("pageerror", (e) => errors.push(e.message));
   await phone.goto(link);
   await phone.getByRole("heading", { name: "Verified" }).waitFor();
-  await phone.getByText("First time paying").waitFor();
+  await phone.getByText("New to Harbour Studio?").waitFor();
   await shot(phone, "pay-verified");
+  await phone.getByText("How to check").click();
+  await phone.getByText("If they don't match, don't pay.").waitFor();
+  await shot(phone, "pay-check");
+  await phone.getByText("New to Harbour Studio?").click();
 
   const choose = async (amount) => {
     const part = phone.getByRole("button", { name: "Pay part of it" });
@@ -193,7 +197,7 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   await send("20");
   await phone.getByText("30.00 XLM is left to pay.").waitFor({ timeout: 45_000 });
   await phone.getByRole("heading", { name: "Verified" }).waitFor();
-  assert.equal(await phone.getByText("First time paying").count(), 0);
+  assert.equal(await phone.getByText("New to Harbour Studio?").count(), 0);
   await shot(phone, "pay-part");
 
   await row.getByText("Part paid, 20.00 XLM received").waitFor({ timeout: 30_000 });

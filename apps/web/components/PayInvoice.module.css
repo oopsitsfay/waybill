@@ -30,11 +30,17 @@ p.alone { margin: 0; }
 
 .panel h2 { margin: 0 0 .75rem; padding: 0; font: 400 1.6rem/1.2 var(--tall); }
 .panel h2:focus { outline: none; }
-.first { margin-bottom: 1.25rem; padding: .85rem 1rem; background: var(--caution); color: var(--on-caution); font-size: .9688rem; line-height: 1.5; }
-.first summary { cursor: pointer; list-style: none; }
+.first { margin-bottom: 1.5rem; }
+.first summary { display: block; cursor: pointer; list-style: none; }
 .first summary::-webkit-details-marker { display: none; }
-.first p { margin: .6rem 0 0; }
+.first b { display: block; margin-bottom: .2rem; font: 400 1.6rem/1.25 var(--tall); overflow-wrap: anywhere; }
+.first u { display: block; width: fit-content; margin-top: .5rem; color: var(--accent); font-weight: 500; text-underline-offset: .2em; }
 .first[open] u { display: none; }
+.first ol { margin: 1rem 0; padding: 0 0 0 1.4rem; }
+.first li { padding: .35rem 0 .35rem .25rem; }
+.first li::marker { color: var(--accent); font-weight: 600; }
+.first code { display: block; margin-top: .25rem; font: 400 .9375rem/1.5 var(--code); overflow-wrap: anywhere; }
+.first p { margin: 0; font-weight: 600; }
 
 .typed { margin: 0 0 1rem; font-weight: 500; }
 .typed input { min-height: 3.5rem; padding: .25rem 0; border: 0; border-bottom: 1px solid var(--ink); background: none; font: 300 2.25rem/1.2 var(--tall); }

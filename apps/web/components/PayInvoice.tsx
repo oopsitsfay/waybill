@@ -238,11 +238,17 @@ function Pay({ verdict, sample, onPaid }: { verdict: Checked; sample: boolean; o
     <section aria-label="Pay this invoice">
       {isNew && (
         <details className={s.first}>
-          <summary><b>First time paying {merchant.name}?</b> The seal proves which key signed this, not who owns it. <u>How to check</u></summary>
-          <p>
-            Type {merchant.website} into your browser yourself. The merchant&apos;s site should list the same vault and key
-            fingerprint as &quot;Addresses and proof&quot; below.
-          </p>
+          <summary>
+            <b>New to {merchant.name}?</b>
+            <span>Make sure it&apos;s really them. The seal shows nothing was changed, not who sent it.</span>
+            <u>How to check</u>
+          </summary>
+          <ol>
+            <li>Type <strong>{merchant.website}</strong> into your browser yourself.</li>
+            <li>Find their Waxbill fingerprint on that site. It should match this one:<code>{verdict.fingerprint}</code></li>
+            <li>Check the vault address too:<code>{verdict.invoice.vault}</code></li>
+          </ol>
+          <p>If they don&apos;t match, don&apos;t pay.</p>
         </details>
       )}
       {part && (
