@@ -1,1 +1,1 @@
-Waxbill: an invoicing and payments app on Stellar
+Waxbill: every invoice, signed and sealed. A small bird carries a letter closed with a wax seal.

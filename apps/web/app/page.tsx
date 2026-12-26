@@ -1,240 +1,180 @@
+import Image from "next/image";
 import Link from "next/link";
-import { explorer, REPO, VAULT } from "@/lib/config";
+import Dots from "@/components/Dots";
+import SealDemo from "@/components/SealDemo";
+import { explorer, REPO, VAULT, XLM } from "@/lib/config";
+import assistant from "./shots/assistant.webp";
+import dashboard from "./shots/dashboard.webp";
+import pay from "./shots/pay.webp";
+import payouts from "./shots/payouts.webp";
 import s from "./home.module.css";
 
 // The two transactions from the first run on testnet. See the README.
 const REJECTED = "d45af7daedd69c7b99921d14fcc4a34bebc34c3023591c9a2892d6243767e2b7";
 const PAID = "138fb2a01a330042afaccd2ae58363b687cb222a47d020761897f8116dbda695";
-const shortHash = (hash: string) => `${hash.slice(0, 8)}…${hash.slice(-8)}`;
+const file = (path: string) => `${REPO}/blob/HEAD/${path}`;
 
-const VERIFIED = "The signature matches this vault's key. Nothing on the invoice has been changed.";
+const MERCHANT = [
+  { image: dashboard, alt: "The dashboard, with invoices marked paid, part paid and not paid", title: "See who paid", text: "Every invoice has its own address, so each payment finds its own invoice. Paid, part paid and overpaid show by themselves." },
+  { image: assistant, alt: "The assistant, with a drafted invoice waiting for approval", title: "Hand off the chasing", text: "The assistant finds late payers and drafts invoices and reminders. It holds no keys. You sign and send." },
+  { image: payouts, alt: "The payouts page, showing the vault's money and what's left of today's limit", title: "Take the money out", text: "Small payouts need your fingerprint or face. Large ones also need a second, post-quantum key that never touches our server." },
+];
 
 // Say only what works today. Anything else belongs under "Next".
 export default function Home() {
   const token = process.env.DEMO_PAY_TOKEN;
-  const sample = token && `/pay/${encodeURIComponent(token)}`;
+  const sample = token ? `/pay/${encodeURIComponent(token)}` : "/check";
   return (
     <div className="home">
-      <section className={`${s.wide} ${s.opening}`}>
-        <a className={s.live} href={explorer("contract", VAULT)}><b>LIVE</b>Vault on Stellar testnet ›</a>
-        <h1>An invoicing and payments app on Stellar</h1>
-        <p className={s.lead}>
-          Every invoice gets its own Stellar address and is signed by the merchant with a post-quantum signature
-          (ML-DSA). The contract checks that signature before it takes a payment, so an altered invoice is rejected.
-        </p>
-        {sample && (
-          <div className={s.buttons}><Link className={`${s.button} ${s.green}`} href={sample}>Open a sample invoice</Link></div>
-        )}
-      </section>
-
-      <section className={s.rail} aria-label="Who does what" tabIndex={0}>
-        <div className={s.cards}>
-          <article className={s.card}>
-            <div className={s.mock}>
-              <p>New invoice</p>
-              <div><span>Amount</span><b>50 XLM</b></div>
-              <div><span>Address</span><b className={s.mono}>WBOU5L…AFVCA</b></div>
-              <div><span>Signed with</span><b className={s.mint}>ML-DSA-65</b></div>
-            </div>
-            <div>
-              <h2>Merchant</h2>
-              <p>Creates the invoice and signs it with ML-DSA.</p>
-              <Link className={`${s.button} ${s.white}`} href="/login">Merchant sign in</Link>
-            </div>
-          </article>
-          <article className={s.card}>
-            <div className={s.seen}>
-              <div className={s.good}><strong>Verified</strong><p>{VERIFIED}</p></div>
-              <div className={s.sum}><span>Total</span><b>50 XLM</b></div>
-            </div>
-            <div>
-              <h2>Payer</h2>
-              <p>Opens the pay page and approves the payment.</p>
-              <div className={s.buttons}>
-                {sample && <Link className={`${s.button} ${s.white}`} href={sample}>Open a sample invoice</Link>}
-                <Link className={`${s.button} ${sample ? s.outline : s.white}`} href="/check">Check an invoice</Link>
-              </div>
-            </div>
-          </article>
-          <article className={s.card}>
-            <div className={s.checks}>
-              <p>pay_invoice</p>
-              {["expiry", "W address", "token", "not void", "signature"].map((name) => (
-                <p key={name}>{name} <span className={s.mint}>ok</span></p>
-              ))}
-              <p>50 XLM to the vault</p>
-            </div>
-            <div>
-              <h2>Vault contract</h2>
-              <p>Checks the signature, then takes the payment.</p>
-              <a className={`${s.button} ${s.white}`} href={explorer("contract", VAULT)}>See it on Stellar</a>
-            </div>
-          </article>
+      <section className={s.hero}>
+        <Dots src="/bird.webp" ratio={728 / 623} className={s.bird} alt="A waxbill, a small bird, carrying a letter closed with a wax seal" />
+        <h1>Waxbill</h1>
+        <p className={s.tag}>Every Invoice, Signed and Sealed</p>
+        <p className={s.what}>An invoicing and payments app on Stellar. If anyone changes the invoice, the payment is rejected.</p>
+        <div className={s.pills}>
+          <a className={s.white} href="#try">Seal one, then try to cheat</a>
+          <Link className={s.night} href={sample}>{token ? "Pay a sample invoice" : "Check an invoice"}</Link>
         </div>
+        <a className={s.under} href="#judges">Judging? Start here</a>
+        <p className={s.small}><a href={explorer("contract", VAULT)}>Live on Stellar testnet</a></p>
       </section>
 
-      <section className={s.row}>
-        <h2>Two problems when you collect from many people</h2>
-        <div className={s.pair}>
-          <div className={s.problem}>
-            <h3>Who paid for what?</h3>
-            <p className={s.soft}>Fifty people pay into one account. Now someone has to match every payment to an invoice.</p>
-            <p>With Waxbill, every invoice gets its own Stellar address, so each payment says which invoice it is for.</p>
-          </div>
-          <div className={s.problem}>
-            <h3>Has this invoice been changed?</h3>
-            <p className={s.soft}>Someone edits the amount or the payment details, and the customer can&apos;t tell.</p>
+      <section className={s.paper} id="try">
+        <div className={s.head}>
+          <h2>Seal an invoice, then try to cheat</h2>
+          <p>Write one and sign it. Then change it the way a scammer would.</p>
+        </div>
+        <SealDemo vault={VAULT} token={XLM} />
+      </section>
+
+      <section className={s.blue}>
+        <div className={s.split}>
+          <div>
+            <h2>Got an invoice? Know before you pay</h2>
             <p>
-              With Waxbill, the merchant signs each invoice. Change it and the pay page says &quot;Do not pay&quot;, and
-              the contract rejects the payment.
+              Open the link and your own browser checks the invoice against Stellar, not against us. Green means it&apos;s
+              exactly what the merchant signed. Red means don&apos;t pay.
             </p>
-          </div>
-        </div>
-      </section>
-
-      <section className={s.row}>
-        <h2>What is Waxbill?</h2>
-        <div>
-          <p className={s.about}>
-            Waxbill is an invoicing and payments app for a merchant or payroll service that collects from many payers.
-            All the money lands in one vault, controlled by a contract on Stellar.
-          </p>
-          <More title="An address for every invoice">
-            A muxed contract address (W…) is a contract address with a 64-bit ID packed inside. The ID is the invoice
-            ID, so each payment says which invoice it is for.
-          </More>
-          <More title="A post-quantum signature">
-            ML-DSA-65 is a signature standard (NIST FIPS 204) built to resist quantum computers. It signs the invoices.
-            Stellar&apos;s own network signatures are still Ed25519.
-          </More>
-          <More title="Checked in the payer's browser">
-            The pay page compares the invoice with the vault on Stellar itself, so it doesn&apos;t rely on our server
-            being honest. The contract then checks everything again before the money moves.
-          </More>
-          <More title="Private details stay offchain">
-            Payments are public. Names and line items stay in the database, and only a salted hash goes onchain.
-          </More>
-          <More title="What the signature can't tell you">
-            A signature proves a key, not a business. A scammer can make their own vault. The merchant publishes their
-            vault address and key fingerprint on their own website, and the pay page warns when a vault is new to the
-            payer.
-          </More>
-        </div>
-      </section>
-
-      <section className={s.row}>
-        <div>
-          <h2>Change the invoice</h2>
-          <p>Edit the amount after the merchant has signed, and see what the payer sees.</p>
-        </div>
-        <div className={s.try}>
-          <div role="status">
-            <div className={s.good}><strong>Verified</strong><p>{VERIFIED}</p></div>
-            <div className={s.bad}>
-              <strong>Do not pay</strong>
-              <p>This invoice was changed after the merchant signed it, or the merchant never signed it.</p>
+            {token && <p>Try it with the free test wallet. There&apos;s nothing to install, and your payment shows up on Stellar.</p>}
+            <div className={s.pills}>
+              {token && <Link className={s.white} href={sample}>Pay a sample invoice</Link>}
+              <Link className={token ? s.night : s.white} href="/check">Check an invoice file</Link>
             </div>
           </div>
-          <div className={s.controls}>
-            <p className={s.total}>
-              <span>Total</span>
-              <span><span className={s.before}>50 XLM</span><span className={s.after}>500 XLM</span></span>
-            </p>
-            <label><input type="checkbox" autoComplete="off" />Change it to 500 XLM</label>
-            <small>This is an illustration. The real pay page checks the invoice against the vault on Stellar.</small>
-          </div>
+          <Shot image={pay} alt="The pay page saying Verified above an invoice" />
         </div>
       </section>
 
-      <section className={s.row}>
-        <div>
-          <h2>It happened on Stellar</h2>
-          <p>On 22 December 2026 we sent the same 50 XLM invoice twice on testnet: first an altered copy, then the real one.</p>
+      <section className={s.paper}>
+        <div className={s.head}>
+          <h2>Sending invoices? Stop matching payments by hand</h2>
+          <p>These are the merchant&apos;s own pages, shown with sample customers.</p>
         </div>
+        <div className={s.shots} tabIndex={0} role="group" aria-label="Merchant pages">
+          {MERCHANT.map(({ image, alt, title, text }) => (
+            <article key={title}>
+              <Shot image={image} alt={alt} />
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className={s.proof} aria-labelledby="proof">
+        <h2 id="proof">We tried to cheat on Stellar itself</h2>
+        <p>The same 50 XLM invoice, sent twice on 22 December 2026. First an altered copy, then the real one.</p>
         <div className={s.pair}>
-          <a className={s.proof} href={explorer("tx", REJECTED)}>
-            <span className={s.rejected}>Rejected</span>
-            <span>The altered copy</span>
-            <span className={s.hash}>{shortHash(REJECTED)}</span>
-          </a>
-          <a className={s.proof} href={explorer("tx", PAID)}>
-            <span className={s.paid}>Paid</span>
-            <span>The real invoice, 5 seconds later</span>
-            <span className={s.hash}>{shortHash(PAID)}</span>
-          </a>
+          <a href={explorer("tx", REJECTED)}><strong>Rejected</strong><span>The altered copy. No money moved.</span><u>See it on Stellar</u></a>
+          <a href={explorer("tx", PAID)}><strong>Paid</strong><span>The real invoice, five seconds later.</span><u>See it on Stellar</u></a>
         </div>
       </section>
 
-      <section className={s.row}>
-        <h2>How it works</h2>
-        <ol className={s.steps}>
-          <li>The merchant fills in an amount, expiry and private details.</li>
-          <li>The app picks a random 64-bit invoice ID and builds the W address from it.</li>
-          <li>The merchant&apos;s invoice key signs the network, vault address and invoice together.</li>
-          <li>The payer opens the pay page, which checks the signature and shows the result.</li>
-          <li>The payer approves in their wallet. The contract checks everything again, then moves the money.</li>
+      <section className={s.paper} id="judges">
+        <div className={s.head}>
+          <h2>Judging? See it all in three minutes</h2>
+          <p>No password or wallet needed.</p>
+        </div>
+        <ol className={s.tour}>
+          <li><h3>Break a seal</h3><p>Sign an invoice in your browser and change it. The signature check is real.</p><a href="#try">Go to the demo</a></li>
+          {token && <li><h3>Pay an invoice</h3><p>Choose the test wallet, pay 1 XLM, and open the payment on Stellar.</p><Link href={sample}>Open the sample invoice</Link></li>}
+          <li><h3>See the refusal</h3><p>The contract turned the altered copy away onchain, not only on our page.</p><a href={explorer("tx", REJECTED)}>Open the rejected payment</a></li>
+          <li><h3>Read the contract</h3><p>One short Rust file checks the signature, takes payments and guards payouts.</p><a href={file("contracts/vault/src/lib.rs")}>Open lib.rs</a></li>
         </ol>
-      </section>
 
-      <section className={s.row}>
-        <h2>What works today, and what&apos;s next</h2>
-        <div className={s.pair}>
+        <div className={s.hood}>
+          <h2>What Protocol 30 makes possible</h2>
           <div>
-            <h3 className={s.listTitle}>Works on testnet</h3>
-            <ul className={s.list}>
-              <li>Vault contract</li>
-              <li>Invoice signing</li>
-              <li>Merchant dashboard</li>
-              <li>Pay page, full or part payment</li>
-              <li>Check an invoice file</li>
-              <li>Automatic status on the dashboard: paid, part-paid or overpaid</li>
-              <li>
-                Payouts. Small ones need the merchant&apos;s own approval. Large ones also need a post-quantum signature.
-              </li>
-              <li>Approving payouts with a fingerprint or face, using a passkey</li>
-              <li>
-                An AI assistant that finds late payers, drafts invoices and reminders, and explains a rejected invoice. It
-                holds no keys, so it can&apos;t move money.
-              </li>
-            </ul>
+            <More title="An address for every invoice">
+              A muxed contract address (W…) is the vault&apos;s address with a 64-bit ID packed inside. The ID is the invoice
+              ID, so thousands of invoices share one vault and every payment still says which one it is for.
+            </More>
+            <More title="A post-quantum signature, checked by the contract">
+              ML-DSA-65 is a signature standard (NIST FIPS 204) built to resist quantum computers. The contract checks it
+              inside <code>pay_invoice</code>, before any money moves. It covers the network, the vault, the amount, the
+              expiry and a hash of the details. Stellar&apos;s own network signatures are still Ed25519.
+            </More>
+            <More title="A pay page that doesn't trust our server">
+              The payer&apos;s browser reads the merchant&apos;s key from the vault on Stellar and checks the signature itself. If it
+              can&apos;t finish, it never says Verified. <a href={file("apps/web/lib/verify.ts")}>Read verify.ts</a>
+            </More>
+            <More title="Two keys, and a daily limit">
+              The invoice key signs every day on a server. The payout key stays with the merchant. Small payouts need the
+              owner&apos;s passkey and stop at a daily limit. Anything larger needs both.
+            </More>
+            <More title="An assistant that can't move money">
+              It runs on Qwen, an open model. It has six tools, and none of them signs, pays, cancels or sends. Text inside
+              an invoice is treated as data, never as an instruction.
+            </More>
+            <More title="Private details stay offchain">
+              Payments are public. Names and line items stay in the database, and only a salted hash goes onchain.
+            </More>
+            <More title="What a signature can't tell you">
+              A signature proves a key, not a business. A scammer can make their own vault. Merchants publish their vault
+              address and key fingerprint on their own site, and the pay page warns when a vault is new to the payer.
+            </More>
           </div>
-          <div>
-            <h3 className={s.listTitle}>Next</h3>
-            <ul className={`${s.list} ${s.next}`}>
-              <li>Cancelling an invoice from the dashboard</li>
-            </ul>
+        </div>
+
+        <div className={s.hood}>
+          <h2>Where it stands</h2>
+          <div className={s.lists}>
+            <div>
+              <h3>Works on testnet</h3>
+              <ul>
+                <li>The vault contract and invoice signing</li>
+                <li>Pay page, for full or part payments</li>
+                <li>Checking an invoice file</li>
+                <li>Dashboard that marks invoices paid by itself</li>
+                <li>Small and large payouts, with a passkey</li>
+                <li>AI assistant that holds no keys</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Next</h3>
+              <ul><li>Cancelling an invoice from the dashboard</li></ul>
+              <h3>Not yet</h3>
+              <ul><li>It hasn&apos;t been audited. Don&apos;t put real money in it.</li></ul>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className={`${s.row} ${s.last}`}>
-        <h2>The technology</h2>
-        <dl className={s.tech}>
-          <div><dt>Stellar and Soroban</dt><dd>Holds the money and enforces the rules.</dd></div>
-          <div><dt>Protocol 30</dt><dd>Adds W addresses and ML-DSA checks.</dd></div>
-          <div><dt>Muxed contract address</dt><dd>One address for each invoice.</dd></div>
-          <div><dt>ML-DSA-65</dt><dd>Signs invoices and large payouts.</dd></div>
-          <div><dt>XLM</dt><dd>What people pay with on testnet today.</dd></div>
-        </dl>
-      </section>
-
-      <section className={s.dark}>
-        <div className={`${s.wide} ${s.closing}`}>
-          <h2>Got an invoice? Check it before you pay.</h2>
-          <p>The file stays on your device.</p>
-          <div className={s.buttons}>
-            <Link className={`${s.button} ${s.white}`} href="/check">Check an invoice</Link>
-            <a className={`${s.button} ${s.outline}`} href={REPO}>Read the code</a>
-          </div>
+      <section className={`${s.blue} ${s.end}`}>
+        <h2>Check the Seal Before You Pay</h2>
+        <div className={s.pills}>
+          <Link className={s.white} href="/check">Check an invoice</Link>
+          <a className={s.night} href={REPO}>Read the code</a>
         </div>
+        <Link className={s.under} href="/login">Merchant sign in</Link>
+        <p className={s.small}>Waxbill runs on Stellar testnet and is not audited.</p>
       </section>
-
-      <footer className={`${s.wide} ${s.footer}`}>
-        <p>Waxbill is not audited. Don&apos;t put real money in it.</p>
-        <p>Built on Stellar Protocol 30.</p>
-      </footer>
     </div>
   );
+}
+
+function Shot({ image, alt }: { image: React.ComponentProps<typeof Image>["src"]; alt: string }) {
+  return <div className={s.phone}><Image src={image} alt={alt} sizes="(max-width: 52rem) 80vw, 370px" /></div>;
 }
 
 function More({ title, children }: { title: string; children: React.ReactNode }) {

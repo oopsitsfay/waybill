@@ -1,8 +1,9 @@
 :root {
   color-scheme: light;
   --paper: #fbfcfb; --sheet: #ffffff; --ink: #151a18; --soft: #55625d; --rule: #dfe5e2;
-  --accent: #0b5d4b; --on-accent: #ffffff; --ok: #0b5d4b; --stop: #a3171b; --wait: #46534e; --caution: #fbf0cf;
-  --on-caution: #4a3800; --error: #a3171b; --dark: #0f1513;
+  --accent: #0d10e0; --blue: #0d10e0; --pale: #dfe1ff; --seal: #0d10e0; --seal-mark: #fbfcfb; --on-accent: #ffffff; --ok: #0b5d4b; --stop: #a3171b; --wait: #46534e; --caution: #fbf0cf;
+  --on-caution: #4a3800; --error: #a3171b; 
+  --tall: var(--oswald), "Arial Narrow", system-ui, sans-serif;
   --sans: var(--inter), system-ui, sans-serif;
   --code: var(--mono), ui-monospace, Menlo, Consolas, monospace;
 }
@@ -16,20 +17,27 @@ main:has(> .home) { max-width: none; padding: 0; }
 }
 .top nav { display: flex; gap: 1.25rem; font-size: 1rem; }
 .top a { display: inline-flex; align-items: center; gap: .75rem; min-height: 2.75rem; color: var(--ink); }
-.top .brand { font-family: var(--code); font-size: 1.25rem; text-decoration: none; }
+.top .brand { font: 400 1.5rem/1 var(--tall); text-decoration: none; }
+/* The homepage and the pay pages stand on blue, bars included. */
+body:has(.home, .payroom, .opener) { background: var(--blue); }
+body:has(.home, .payroom, .opener) :is(.top, .testnet, .top a) { color: #fff; border-color: transparent; }
+body:has(.home, .payroom, .opener) .top { --seal: #fff; --seal-mark: var(--blue); }
+body:has(.home, .payroom, .opener) .top :focus-visible { outline-color: #fff; }
+
+.logo { width: 34px; height: 34px; }
 .narrow { max-width: 34rem; margin-inline: auto; }
 .testnet { margin: 0; padding: .5rem 1.25rem; font-size: .875rem; text-align: center; color: var(--soft); border-bottom: 1px solid var(--rule); }
-h1, h2 { font-family: var(--code); font-weight: 400; letter-spacing: -.03em; text-wrap: balance; }
-h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .75rem; }
-h2 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 1rem; }
+h1, h2 { font-family: var(--tall); font-weight: 400; text-wrap: balance; }
+h1 { font-size: 2.6rem; font-weight: 300; line-height: 1.1; margin: 0 0 .75rem; }
+h2 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 1rem; }
 p { margin: 0 0 .75rem; }
 a { color: var(--accent); }
-a:hover { color: #073b30; }
+a:hover { color: #05063a; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 button, .button {
   display: inline-block; min-height: 2.75rem; padding: .6rem 1.1rem; border: 1px solid var(--accent);
-  background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; border-radius: 1.75rem;
 }
 button small { display: block; font-weight: 400; }
 a.button:hover { color: var(--on-accent); }
@@ -51,7 +59,7 @@ legend { font-weight: 600; padding: 0; }
 .big { font-size: 1.5rem; font-variant-numeric: tabular-nums; margin: 0; }
 .columns { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 52rem) { .columns { grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); } }
-.panel, .sheet, .pay { background: var(--sheet); border: 1px solid var(--rule); padding: 1.25rem; }
+.panel, .pay { background: var(--sheet); border: 1px solid var(--rule); padding: 1.25rem; }
 .invoices { list-style: none; margin: 0 0 2rem; padding: 0; border-top: 1px solid var(--rule); }
 .invoices a {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; padding: .8rem .25rem; color: inherit;
@@ -62,7 +70,7 @@ legend { font-weight: 600; padding: 0; }
 .amount { font-variant-numeric: tabular-nums; }
 .due { color: var(--soft); font-size: .9rem; }
 .status { font-size: .9rem; font-weight: 600; }
-.invoices .status { grid-column: 1 / -1; }
+.invoices .status, .invoices .due { grid-column: 1 / -1; }
 .status.unpaid { color: var(--soft); font-weight: 400; }
 .status.part-paid, .status.overpaid { color: #7a5200; }
 .status.paid { color: var(--ok); }
@@ -81,16 +89,6 @@ td:last-child { text-align: right; padding-left: 1rem; font-variant-numeric: tab
 .proof dt { color: var(--soft); }
 .proof dd { margin: 0 0 .6rem; font-family: var(--code); overflow-wrap: anywhere; }
 
-/* The answer to "is this safe to pay?" is the biggest thing on the page. */
-.banner { padding: 1.25rem; color: #fff; margin-bottom: 1rem; }
-.banner h1 { font: 600 2.5rem/1.2 var(--sans); letter-spacing: 0; }
-.banner p:last-child { margin-bottom: 0; }
-.banner.ok { background: var(--ok); }
-.banner.stop { background: var(--stop); }
-.banner.wait { background: var(--wait); }
-.banner button { background: #fff; color: var(--ink); border-color: #fff; }
-.sheet header { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
-.sheet .right { text-align: right; }
 .label { color: var(--soft); font-size: .85rem; margin: 0; }
 .caution { background: var(--caution); color: var(--on-caution); padding: .9rem 1rem; }
 .pay { margin-top: 1rem; }
@@ -99,11 +97,16 @@ td:last-child { text-align: right; padding-left: 1rem; font-variant-numeric: tab
 .totals dt { color: var(--soft); font-size: .9rem; }
 .totals dd { margin: 0; font-size: 1.25rem; }
 .pay p[role="status"] { margin: .75rem 0 0; }
-.receipt { font-weight: 600; }
 .ideas { margin: 1rem 0; }
 .answer { font-size: 1.15rem; margin: 1rem 0; }
 .pay + .due { margin-top: 1rem; }
-.phone { margin-top: 1rem; }
+.opener { color: #fff; }
+.opener h1 { font-size: 3.5rem; }
+.opener .file input { padding: .8rem; background: #fff; border: 0; }
+/* For someone reading the invoice on a computer. */
+.phone { max-width: 62rem; margin: 1rem auto 0; color: #fff; }
 .phone summary { cursor: pointer; min-height: 2.75rem; padding: .6rem 0; }
 .qr { width: 14rem; max-width: 100%; background: #fff; overflow: hidden; margin-bottom: 1rem; }
 .qr svg { display: block; width: 100%; height: auto; }
+@media (max-width: 52rem) { .phone { display: none; } }
+.opener input::file-selector-button { font: inherit; padding: .3rem .9rem; margin-right: .75rem; border: 1px solid var(--accent); border-radius: 2rem; background: none; color: var(--accent); }

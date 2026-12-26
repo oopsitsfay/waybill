@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import PayInvoice from "./PayInvoice";
 
-export default function CheckFile() {
+export default function CheckFile({ children }: { children: React.ReactNode }) {
   const [opened, setOpened] = useState<{ count: number; document: unknown } | null>(null);
   const newest = useRef(0);
 
@@ -21,10 +21,13 @@ export default function CheckFile() {
 
   return (
     <>
-      <label className="file">
-        Choose an invoice file
-        <input type="file" accept=".json,application/json" onChange={(e) => void open(e.target.files?.[0])} />
-      </label>
+      <div className="narrow opener">
+        {!opened && children}
+        <label className="file">
+          Choose an invoice file
+          <input type="file" accept=".json,application/json" onChange={(e) => void open(e.target.files?.[0])} />
+        </label>
+      </div>
       {/* A new key per file, so nothing carries over from the last one. */}
       {opened && <PayInvoice key={opened.count} document={opened.document} />}
     </>

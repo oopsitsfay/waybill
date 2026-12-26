@@ -97,15 +97,24 @@ test("the homepage needs no password", async () => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(BASE);
-  await page.getByRole("heading", { name: "An invoicing and payments app on Stellar" }).waitFor();
-  const demo = page.getByRole("status");
-  assert.match(await demo.innerText(), /^Verified/);
-  await page.getByLabel("Change it to 500 XLM").check();
-  assert.match(await demo.innerText(), /^Do not pay/);
+  await page.getByRole("heading", { name: "Waxbill" }).waitFor();
+  // The demo signs for real in this browser, so every change must break the seal and undoing it must mend it.
+  await page.getByRole("button", { name: "Sign and seal it" }).click();
+  const demo = page.getByRole("article", { name: "Your invoice" });
+  const verdict = page.getByRole("status");
+  const back = page.getByRole("button", { name: "Put it back" });
+  await demo.getByText("50.00 XLM").waitFor();
+  assert.match(await verdict.innerText(), /^Verified/);
+  for (const cheat of ["Add a zero to the amount", "Change what it's for", "Bill someone else", "Give it 100 more days"]) {
+    await page.getByRole("button", { name: cheat }).click();
+    assert.match(await verdict.innerText(), /^Do not pay/, cheat);
+    await back.click();
+    assert.match(await verdict.innerText(), /^Verified/, cheat);
+  }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await shot(page, "home");
   // The sample invoice shows only when it's set up, and must run the real check.
-  const samples = page.getByRole("link", { name: "Open a sample invoice" });
+  const samples = page.getByRole("link", { name: "Pay a sample invoice" });
   if (await samples.count()) {
     await samples.first().click();
     await page.getByRole("heading", { name: /^(Verified|Paid)$/ }).waitFor();
@@ -160,26 +169,37 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   phone.on("pageerror", (e) => errors.push(e.message));
   await phone.goto(link);
   await phone.getByRole("heading", { name: "Verified" }).waitFor();
-  await phone.getByText("You haven't paid this vault").waitFor();
+  await phone.getByText("First time paying").waitFor();
   await shot(phone, "pay-verified");
 
-  const pay = async (amount) => {
+  const choose = async (amount) => {
+    const part = phone.getByRole("button", { name: "Pay part of it" });
+    if (await part.count()) await part.click();
     await phone.getByLabel("Amount in XLM").fill(amount);
-    await phone.getByRole("button", { name: "See the fee" }).click();
-    await phone.getByRole("button", { name: /^Pay \d/ }).click();
+    await phone.getByRole("button", { name: "Continue" }).click();
   };
-  await phone.getByRole("button", { name: /^Varial/ }).click();
-  await phone.getByLabel("Amount in XLM").fill("50.0000001");
-  await phone.getByRole("button", { name: "See the fee" }).click();
+  const send = async (amount) => {
+    await phone.getByRole("heading", { name: "Ready to send?" }).waitFor({ timeout: 45_000 });
+    await shot(phone, "pay-confirm");
+    await phone.getByRole("button", { name: `Pay ${amount}.00 XLM` }).click();
+    await phone.getByRole("heading", { name: "Payment sent" }).waitFor({ timeout: 45_000 });
+  };
+  const varial = phone.getByRole("button", { name: /^Varial/ });
+  await choose("50.0000001");
   await phone.getByText("Only 50.00 XLM is left to pay.").waitFor();
-  await pay("20");
-  await phone.getByText("30.00 XLM").first().waitFor({ timeout: 45_000 });
+  await choose("20");
+  await shot(phone, "pay-wallet");
+  await varial.click();
+  await send("20");
+  await phone.getByText("30.00 XLM is left to pay.").waitFor({ timeout: 45_000 });
   await phone.getByRole("heading", { name: "Verified" }).waitFor();
-  assert.equal(await phone.getByText("You haven't paid this vault").count(), 0);
+  assert.equal(await phone.getByText("First time paying").count(), 0);
   await shot(phone, "pay-part");
 
   await row.getByText("Part paid, 20.00 XLM received").waitFor({ timeout: 30_000 });
 
+  await phone.getByRole("button", { name: "Pay some more" }).click();
+  await choose("10");
   // A blocked or closed Albedo window must not leave the page stuck.
   const albedo = phone.getByRole("button", { name: /^Albedo/ });
   await phone.evaluate(() => { window.realOpen = window.open; window.open = () => null; });
@@ -192,13 +212,14 @@ test("create, share, part-pay, pay, and refuse altered copies", async () => {
   await phone.getByText("The Albedo window was closed.").waitFor();
   albedoAnswers = true;
   await albedo.click();
-  await pay("10");
-  await phone.getByText("20.00 XLM").first().waitFor({ timeout: 45_000 });
+  await send("10");
+  await phone.getByText("20.00 XLM is left to pay.").waitFor({ timeout: 45_000 });
+  await phone.getByRole("button", { name: "Pay some more" }).click();
 
   // The rest comes from the test wallet, which needs nothing installed.
+  await phone.getByRole("button", { name: "Pay 20.00 XLM" }).click();
   await phone.getByRole("button", { name: /^Test wallet/ }).click();
-  await phone.getByLabel("Amount in XLM").waitFor({ timeout: 45_000 });
-  await pay("20");
+  await send("20");
   await phone.getByRole("heading", { name: "Paid", exact: true }).waitFor({ timeout: 45_000 });
   await shot(phone, "pay-paid");
 
