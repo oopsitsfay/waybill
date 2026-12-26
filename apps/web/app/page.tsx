@@ -192,15 +192,16 @@ export default function Home() {
                 Payouts. Small ones need the merchant&apos;s own approval. Large ones also need a post-quantum signature.
               </li>
               <li>Approving payouts with a fingerprint or face, using a passkey</li>
+              <li>
+                An AI assistant that finds late payers, drafts invoices and reminders, and explains a rejected invoice. It
+                holds no keys, so it can&apos;t move money.
+              </li>
             </ul>
           </div>
           <div>
             <h3 className={s.listTitle}>Next</h3>
             <ul className={`${s.list} ${s.next}`}>
-              <li>
-                An AI agent that drafts invoices, chases late payers and flags anything suspicious. It will hold no keys,
-                so it can never move money.
-              </li>
+              <li>Cancelling an invoice from the dashboard</li>
             </ul>
           </div>
         </div>
