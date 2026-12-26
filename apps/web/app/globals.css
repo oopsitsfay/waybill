@@ -100,6 +100,9 @@ td:last-child { text-align: right; padding-left: 1rem; font-variant-numeric: tab
 .totals dd { margin: 0; font-size: 1.25rem; }
 .pay p[role="status"] { margin: .75rem 0 0; }
 .receipt { font-weight: 600; }
+.ideas { margin: 1rem 0; }
+.answer { font-size: 1.15rem; margin: 1rem 0; }
+.pay + .due { margin-top: 1rem; }
 .phone { margin-top: 1rem; }
 .phone summary { cursor: pointer; min-height: 2.75rem; padding: .6rem 0; }
 .qr { width: 14rem; max-width: 100%; background: #fff; overflow: hidden; margin-bottom: 1rem; }

@@ -11,11 +11,13 @@
     "typecheck": "tsc --noEmit",
     "db:setup": "node --env-file-if-exists=.env.local db/setup.mjs",
     "test": "node --env-file-if-exists=.env.local --test test/indexer.test.mjs",
+    "test:agent": "node --env-file-if-exists=.env.local --test test/agent.test.mjs",
     "test:payouts": "node --env-file-if-exists=.env.local --test test/payouts.test.mjs",
     "test:e2e": "node --env-file-if-exists=.env.local --test test/e2e.test.mjs"
   },
   "dependencies": {
     "@albedo-link/intent": "0.13.0",
+    "@anthropic-ai/sdk": "1.25.0",
     "@invoice-vault/signing": "*",
     "@stellar/stellar-sdk": "17.5.0",
     "@stellar/varial-sdk": "7.0.0",

@@ -4,8 +4,8 @@ Waxbill is an invoicing and payments app on Stellar. Every invoice gets its own 
 address and is signed by the merchant with a post-quantum signature (ML-DSA). The contract
 checks that signature before it takes a payment, so an altered invoice is rejected.
 
-**Status:** stage 5 of 6: the contract, signing, dashboard, pay page, automatic payment status and
-payouts. A passkey owns the vault on the test site. It is not audited. Don't put real money in it.
+**Status:** the contract, signing, dashboard, pay page, automatic payment status and payouts work on
+testnet. The assistant (stage 6) is built but not yet tried with the real model. A passkey owns the vault on the test site. It is not audited. Don't put real money in it.
 
 ## Setup
 
@@ -112,6 +112,17 @@ checks that the invoice key matches the vault. Never add the payout seed or the 
 
 The test site is https://waxbill.vercel.app. To run the browser test against it, set
 `BASE_URL` to that address. Pushes to `claude/` branches don't publish by themselves.
+
+### Assistant
+
+`/assistant` answers the merchant's questions with Claude. It lists late, part-paid and overpaid
+invoices, drafts invoices and reminders, and explains a rejected invoice file. It has six tools
+(`apps/web/agent/tools.ts`). None of them signs, pays, voids, sends or saves anything, and the
+verdict on a file comes from the same code as the pay page. The invoices a question needs,
+including customer names, are sent to Anthropic.
+
+Set `ANTHROPIC_API_KEY` and `AGENT_MODEL` to switch it on. `npm run test:agent` in `apps/web`
+uses a stand-in for Claude that obeys a hostile note, and checks that nothing comes of it.
 
 ## Known gaps
 

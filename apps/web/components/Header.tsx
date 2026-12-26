@@ -6,7 +6,7 @@ import { REPO } from "@/lib/config";
 
 export default function Header() {
   const path = usePathname();
-  const merchant = path.startsWith("/dashboard") || path.startsWith("/invoices") || path.startsWith("/payouts");
+  const merchant = ["/dashboard", "/invoices", "/payouts", "/assistant"].some((page) => path.startsWith(page));
   return (
     <header className="top">
       <Link href="/" className="brand" aria-label="Waxbill home">

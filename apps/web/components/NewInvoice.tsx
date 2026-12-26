@@ -2,16 +2,18 @@
 
 import { useActionState, useState } from "react";
 import { createInvoiceAction } from "@/app/actions";
+import type { Draft } from "@/lib/draft";
 import { formatAmount, parseAmount } from "@/lib/format";
 
 const blank = { description: "", amount: "" };
 
-export default function NewInvoice() {
+// With a draft, the form starts filled in. Nothing is signed until the merchant presses the button.
+export default function NewInvoice({ draft }: { draft?: Draft }) {
   const [state, action, pending] = useActionState(createInvoiceAction, { error: "" });
-  const [customer, setCustomer] = useState("");
-  const [note, setNote] = useState("");
-  const [days, setDays] = useState("14");
-  const [lines, setLines] = useState([blank]);
+  const [customer, setCustomer] = useState(draft?.customer ?? "");
+  const [note, setNote] = useState(draft?.note ?? "");
+  const [days, setDays] = useState(String(draft?.days ?? 14));
+  const [lines, setLines] = useState(draft?.lines ?? [blank]);
   const change = (i: number, part: Partial<typeof blank>) =>
     setLines(lines.map((line, j) => (i === j ? { ...line, ...part } : line)));
 
@@ -19,8 +21,9 @@ export default function NewInvoice() {
   try { total = formatAmount(lines.reduce((sum, line) => sum + parseAmount(line.amount), 0n)); } catch { /* not filled in yet */ }
 
   return (
-    <form action={action} className="panel">
-      <h2>New invoice</h2>
+    <form action={action} className={draft ? undefined : "panel"}>
+      <h2>{draft ? "Draft invoice" : "New invoice"}</h2>
+      {draft && <p>Check every line before you sign.</p>}
       <label>Customer<input name="customer" required maxLength={120} value={customer} onChange={(e) => setCustomer(e.target.value)} /></label>
       <fieldset>
         <legend>Items</legend>

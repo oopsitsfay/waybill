@@ -26,6 +26,7 @@ export default async function Dashboard() {
         <h1>{merchant.name}</h1>
         <div className="choices">
           <Link href="/payouts" className="button">Pay out</Link>
+          <Link href="/assistant" className="button quiet">Assistant</Link>
           <form action={signOutAction}><button className="quiet">Sign out</button></form>
         </div>
       </div>
