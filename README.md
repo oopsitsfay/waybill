@@ -115,14 +115,14 @@ The test site is https://waxbill.vercel.app. To run the browser test against it,
 
 ### Assistant
 
-`/assistant` answers the merchant's questions with Claude. It lists late, part-paid and overpaid
+`/assistant` answers the merchant's questions with Qwen, an open model that Groq runs for free. It lists late, part-paid and overpaid
 invoices, drafts invoices and reminders, and explains a rejected invoice file. It has six tools
 (`apps/web/agent/tools.ts`). None of them signs, pays, voids, sends or saves anything, and the
 verdict on a file comes from the same code as the pay page. The invoices a question needs,
-including customer names, are sent to Anthropic.
+including customer names, are sent to Groq.
 
-Set `ANTHROPIC_API_KEY` and `AGENT_MODEL` to switch it on. `npm run test:agent` in `apps/web`
-uses a stand-in for Claude that obeys a hostile note, and checks that nothing comes of it.
+Set `AGENT_API_KEY` and `AGENT_MODEL` to switch it on. `npm run test:agent` in `apps/web`
+uses a stand-in for the model that obeys a hostile note, and checks that nothing comes of it.
 
 ## Known gaps
 

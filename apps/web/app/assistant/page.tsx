@@ -15,7 +15,7 @@ export default async function AssistantPage() {
       <p>It finds late payers, drafts invoices and reminders, and explains why an invoice was rejected. It holds no keys: you sign and send everything yourself.</p>
       {!isReady() && <p className="caution">The assistant isn&apos;t switched on yet. You can still check an invoice file here.</p>}
       <Assistant />
-      <p className="due">Your question and the invoices it needs, including customer names, are sent to Anthropic, which runs the AI.</p>
+      <p className="due">Your question and the invoices it needs, including customer names, are sent to Groq, which runs the Qwen AI model. Groq says it doesn&apos;t train on them.</p>
     </div>
   );
 }

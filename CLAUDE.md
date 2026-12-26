@@ -34,7 +34,7 @@ Run in the repo root:
 
 Run in `apps/web`: `npm run db:setup`, `npm run dev`, `npm run typecheck`,
 `npm test` (indexer, needs Postgres), `npm run build && npm run test:e2e`, then `npm run test:payouts`.
-`npm run test:agent` uses a stand-in for Claude and needs a local database. Settings are in `.env.example`.
+`npm run test:agent` uses a stand-in for the AI model and needs a local database. Settings are in `.env.example`.
 
 ## Rules
 

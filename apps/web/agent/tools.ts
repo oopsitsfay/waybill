@@ -1,5 +1,4 @@
 import "server-only";
-import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 import { parseDetails, parseDocument, type InvoiceDocument } from "@/lib/document";
 import { checkDraft, type Draft } from "@/lib/draft";
 import { formatAmount, formatDate } from "@/lib/format";
@@ -20,7 +19,8 @@ function summary(row: InvoiceRow) {
   const [amount, received, expires] = [row.amount, row.received, row.expires_at].map(BigInt);
   return {
     invoice_id: row.id, customer: row.customer, amount: xlm(amount), received: xlm(received),
-    left: xlm(received < amount ? amount - received : 0n), overpaid_by: xlm(received > amount ? received - amount : 0n),
+    left: xlm(received < amount ? amount - received : 0n),
+    ...(received > amount && { overpaid_by: xlm(received - amount) }),
     status: statusOf(amount, received), pay_by: formatDate(expires),
     late: received < amount && expires < BigInt(Math.floor(Date.now() / 1000)),
   };
@@ -61,6 +61,37 @@ function differences(ours: InvoiceDocument, file: InvoiceDocument): string[] {
   return found;
 }
 
+interface Schema {
+  type: "object" | "array" | "string" | "integer"; description?: string; enum?: string[];
+  properties?: Record<string, Schema>; required?: string[]; items?: Schema;
+}
+
+// The model's input is only text it made up, so it must match the schema before a tool sees it.
+// Models mix up 40 and "40", so either is taken.
+function fit(schema: Schema, value: unknown, name = "input"): unknown {
+  const wrong = new Error(`${name} must be ${schema.enum ? `one of ${schema.enum.join(", ")}` : `of type ${schema.type}`}`);
+  if (schema.type === "object") {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) throw wrong;
+    return Object.fromEntries(Object.entries(schema.properties ?? {}).map(([key, part]) => [key, fit(part, (value as Record<string, unknown>)[key], key)]));
+  }
+  if (schema.type === "array") {
+    if (!Array.isArray(value)) throw wrong;
+    return value.map((item) => fit(schema.items!, item, `each of ${name}`));
+  }
+  if (schema.type === "integer") {
+    const number = typeof value === "string" && value.trim() ? Number(value) : value;
+    if (!Number.isInteger(number)) throw wrong;
+    return number;
+  }
+  const text = typeof value === "number" && Number.isSafeInteger(value) ? String(value) : value;
+  if (typeof text !== "string" || (schema.enum && !schema.enum.includes(text))) throw wrong;
+  return text;
+}
+
+const tool = <T>(spec: { name: string; description: string; parameters: Schema; run: (input: T) => Promise<string> }) => ({
+  ...spec, run: async (input: unknown) => spec.run(fit(spec.parameters, input ?? {}) as T),
+});
+
 // Everything the assistant can do. None of these signs, pays, voids or saves anything.
 // Drafts go to the page through `drafts`, and nothing happens until the merchant acts on them.
 export function makeTools(drafts: Drafts, file: FileCheck | null) {
@@ -70,27 +101,27 @@ export function makeTools(drafts: Drafts, file: FileCheck | null) {
     return row;
   };
   return [
-    betaTool({
+    tool({
       name: "list_invoices",
-      description: "Lists the merchant's newest invoices, up to 200. late: past the pay-by date and not fully paid. unpaid and part-paid include late ones.",
-      strict: true,
-      inputSchema: {
-        type: "object", additionalProperties: false, required: ["show"],
+      description: "Lists the merchant's invoices, newest first, with the total number that match. late: past the pay-by date and not fully paid. unpaid and part-paid include late ones.",
+      parameters: {
+        type: "object", required: ["show"],
         properties: { show: { type: "string", enum: ["all", "late", "unpaid", "part-paid", "paid", "overpaid"] } },
       },
-      run: async ({ show }) => {
+      run: async ({ show }: { show: string }) => {
         const all = (await listInvoices()).map(summary);
-        return JSON.stringify(all.filter((i) => show === "all" || (show === "late" ? i.late : i.status === show)));
+        const matching = all.filter((i) => show === "all" || (show === "late" ? i.late : i.status === show));
+        // The free plan reads only so much a minute.
+        return JSON.stringify({ total: matching.length, shown: matching.slice(0, 20) });
       },
     }),
-    betaTool({
+    tool({
       name: "get_invoice",
       description: "Shows one invoice: its items, note and payments, and the result of our signature check. Use it to explain why an invoice is late, part-paid, overpaid or can't be paid.",
-      strict: true,
-      inputSchema: {
-        type: "object", additionalProperties: false, required: ["invoice_id"], properties: { invoice_id: { type: "string" } },
+      parameters: {
+        type: "object", required: ["invoice_id"], properties: { invoice_id: { type: "string" } },
       },
-      run: async ({ invoice_id }) => {
+      run: async ({ invoice_id }: { invoice_id: string }) => {
         const row = await find(invoice_id);
         const [payments, verdict] = await Promise.all([listPayments(row.id), verify(toDocument(row))]);
         const details = parseDetails(row.details);
@@ -101,34 +132,31 @@ export function makeTools(drafts: Drafts, file: FileCheck | null) {
         });
       },
     }),
-    betaTool({
+    tool({
       name: "list_unmatched_payments",
       description: "Lists money that reached the vault without matching any invoice, and that the merchant hasn't looked at yet.",
-      strict: true,
-      inputSchema: { type: "object", additionalProperties: false, required: [], properties: {} },
-      run: async () => JSON.stringify((await listUnmatched()).map((p) => ({
+      parameters: { type: "object", required: [], properties: {} },
+      run: async () => JSON.stringify((await listUnmatched()).slice(0, 20).map((p) => ({
         amount: xlm(BigInt(p.amount)), from: p.payer, paid_at: day(p.paid_at), invoice_id: p.invoice_id,
       }))),
     }),
-    betaTool({
+    tool({
       name: "get_file_check",
       description: "Gives our check of the invoice file the merchant attached, and how the file differs from the invoice we signed.",
-      strict: true,
-      inputSchema: { type: "object", additionalProperties: false, required: [], properties: {} },
-      run: () => (file ? JSON.stringify(file) : "The merchant hasn't attached a file."),
+      parameters: { type: "object", required: [], properties: {} },
+      run: async () => (file ? JSON.stringify(file) : "The merchant hasn't attached a file."),
     }),
-    betaTool({
+    tool({
       name: "draft_invoice",
       description: "Puts a draft invoice on the page for the merchant to check, change and sign. Doesn't create it.",
-      strict: true,
-      inputSchema: {
-        type: "object", additionalProperties: false, required: ["customer", "items", "note", "days_to_pay"],
+      parameters: {
+        type: "object", required: ["customer", "items", "note", "days_to_pay"],
         properties: {
           customer: { type: "string" },
           items: {
             type: "array",
             items: {
-              type: "object", additionalProperties: false, required: ["description", "amount"],
+              type: "object", required: ["description", "amount"],
               properties: { description: { type: "string" }, amount: { type: "string", description: "XLM, digits only, like 12.50" } },
             },
           },
@@ -136,7 +164,7 @@ export function makeTools(drafts: Drafts, file: FileCheck | null) {
           days_to_pay: { type: "integer", description: "1 to 365" },
         },
       },
-      run: ({ customer, items, note, days_to_pay }) => {
+      run: async ({ customer, items, note, days_to_pay }: { customer: string; items: Draft["lines"]; note: string; days_to_pay: number }) => {
         const draft = { customer, lines: items.map(({ description, amount }) => ({ description, amount })), note, days: days_to_pay };
         checkDraft(draft);
         if (drafts.invoices.length >= 5) throw new Error("Only 5 drafts fit on the page");
@@ -144,15 +172,14 @@ export function makeTools(drafts: Drafts, file: FileCheck | null) {
         return "The draft is on the page. It isn't an invoice until the merchant signs it.";
       },
     }),
-    betaTool({
+    tool({
       name: "draft_reminder",
       description: "Puts a reminder on the page for the merchant to check, copy and send. Only for an invoice that isn't fully paid. Doesn't send it.",
-      strict: true,
-      inputSchema: {
-        type: "object", additionalProperties: false, required: ["invoice_id", "message"],
+      parameters: {
+        type: "object", required: ["invoice_id", "message"],
         properties: { invoice_id: { type: "string" }, message: { type: "string", description: "The whole message, without a pay link" } },
       },
-      run: async ({ invoice_id, message }) => {
+      run: async ({ invoice_id, message }: { invoice_id: string; message: string }) => {
         const row = await find(invoice_id);
         const { late, left, pay_by, status } = summary(row);
         if (status === "paid" || status === "overpaid") throw new Error("This invoice is already paid");

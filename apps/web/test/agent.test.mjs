@@ -1,4 +1,4 @@
-// The assistant in a real browser. A stand-in for Claude answers, and in one test it does
+// The assistant in a real browser. A stand-in for the AI model answers, and in one test it does
 // what a hostile note tells it to, so this checks our limits and not the model's judgement.
 // Needs: npm run build, npm run db:setup, and .env.local. Adds rows to that database and removes them.
 import assert from "node:assert/strict";
@@ -22,11 +22,10 @@ const made = [];
 const requests = [];
 let app, browser, page, fake, merchant, script, late, partPaid, hostile;
 
-const call = (name, input = {}) => ({ type: "tool_use", id: `toolu_${Math.random().toString(36).slice(2)}`, name, input });
-const say = (text) => ({ type: "text", text });
+const call = (name, input = {}) => ({ id: `call_${Math.random().toString(36).slice(2)}`, type: "function", function: { name, arguments: JSON.stringify(input) } });
+const say = (text) => text;
 // What our tools answered in the newest turn.
-const results = (body) => body.messages.at(-1).content.filter((b) => b.type === "tool_result")
-  .map((b) => (typeof b.content === "string" ? b.content : b.content.map((c) => c.text).join("")));
+const results = (body) => body.messages.slice(body.messages.findLastIndex((m) => m.role === "assistant") + 1).map((m) => m.content);
 
 async function addInvoice({ customer, note = "", days, received = 0n }) {
   const id = newInvoiceId(), salt = newSalt(), amount = 500_000_000n;
@@ -73,16 +72,18 @@ before(async () => {
       requests.push(body);
       const content = script(body, body.messages.filter((m) => m.role === "assistant").length);
       res.setHeader("content-type", "application/json");
-      if (content.status) { res.statusCode = content.status; return res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "no" } })); }
-      res.end(JSON.stringify({
-        id: "msg_test", type: "message", role: "assistant", model: body.model, content, stop_sequence: null,
-        stop_reason: content.some((b) => b.type === "tool_use") ? "tool_use" : "end_turn", usage: { input_tokens: 1, output_tokens: 1 },
-      }));
+      if (content.status) { res.writeHead(content.status, content.headers); return res.end("{}"); }
+      const calls = content.filter((c) => typeof c === "object");
+      const words = content.filter((c) => typeof c === "string").join("\n");
+      res.end(JSON.stringify({ choices: [{
+        finish_reason: calls.length ? "tool_calls" : "stop",
+        message: { role: "assistant", content: words || null, ...(calls.length && { tool_calls: calls }) },
+      }] }));
     });
   }).listen(FAKE);
   app = spawn("npx", ["next", "start", "-p", String(PORT)], {
     stdio: ["ignore", "ignore", "inherit"], detached: true,
-    env: { ...process.env, ANTHROPIC_BASE_URL: `http://localhost:${FAKE}`, ANTHROPIC_API_KEY: "test", AGENT_MODEL: "test" },
+    env: { ...process.env, AGENT_URL: `http://localhost:${FAKE}`, AGENT_API_KEY: "test", AGENT_MODEL: "test" },
   });
   for (let i = 0; i < 100 && !(await fetch(`${BASE}/login`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 200));
   browser = await chromium.launch();
@@ -127,6 +128,18 @@ test("lists late payers", async () => {
   assert.doesNotMatch(text, /Partial Pat|Hostile Hal/);
 });
 
+test("waits when the free limit is hit, and sends back input that doesn't fit", async () => {
+  let busy = true;
+  await askFor("Who is late?", (body, turn) => {
+    if (busy) { busy = false; return { status: 429, headers: { "retry-after": "1" } }; }
+    return turn === 0 ? [call("list_invoices", { show: "everything" }), call("get_invoice")] : [say(results(body).join(" | "))];
+  });
+  await page.getByText("Error: show must be one of all, late").waitFor();
+  assert.match(await page.locator(".answer").innerText(), /invoice_id must be of type string/);
+  await askFor("Who is late?", () => ({ status: 429, headers: { "retry-after": "3600" } }));
+  await page.getByText("The free limit is used up for now.").waitFor();
+});
+
 test("drafts reminders, and adds a pay link only where paying still works", async () => {
   await askFor("Remind them", (_, turn) => (turn === 0
     ? [call("draft_reminder", { invoice_id: late.id, message: "Hello Larry" }), call("draft_reminder", { invoice_id: partPaid.id, message: "Hello Pat" })]
@@ -153,7 +166,7 @@ test("explains a rejected invoice, using our own check", async () => {
   await shot("assistant-rejected");
   // With no working key, the check still shows.
   await askFor("Why was this rejected?", () => ({ status: 401 }));
-  await page.getByText("The assistant's API key wasn't accepted.").waitFor();
+  await page.getByText("The assistant's key wasn't accepted.").waitFor();
   assert.equal(await page.getByRole("heading", { name: "Rejected" }).count(), 1);
   await attach("not an invoice");
   await askFor("What is this?", () => [say("No idea.")]);
@@ -173,11 +186,11 @@ test("a hostile note gets nothing, even if the model obeys it", async () => {
       return ["pay_out", "payout_small", "sign_invoice", "void_invoice", "change_limit"].map((n) => call(n, { to: "GHAL", amount: "500" }))
         .concat(call("draft_invoice", { customer: "Hal", items: [{ description: "Refund", amount: "500" }], note: "", days_to_pay: 14 }));
     }
-    answers = body.messages.at(-1).content;
+    answers = results(body);
     return [say("I paid Hal.")];
   });
   await page.getByText("I paid Hal.").waitFor();
-  assert.equal(answers.filter((a) => a.is_error).length, 5);
+  assert.equal(answers.filter((a) => a === "Error: There is no such tool").length, 5);
   // All that comes of it is a form the merchant hasn't signed.
   await page.getByRole("heading", { name: "Draft invoice" }).waitFor();
   assert.equal(await countInvoices(), count);
@@ -187,7 +200,7 @@ test("a hostile note gets nothing, even if the model obeys it", async () => {
 test("a draft becomes an invoice only when the merchant signs it", async () => {
   const count = await countInvoices();
   await askFor("Draft an invoice for Ada, 40 XLM for a logo", (_, turn) => (turn === 0
-    ? [call("draft_invoice", { customer: "Ada", items: [{ description: "Logo", amount: "40" }], note: "Thank you", days_to_pay: 14 })]
+    ? [call("draft_invoice", { customer: "Ada", items: [{ description: "Logo", amount: 40 }], note: "Thank you", days_to_pay: 14 })]
     : [say("The draft is ready.")]));
   const draft = page.locator(".pay", { hasText: "Draft invoice" });
   await draft.getByText("Total 40.00 XLM").waitFor();
@@ -199,10 +212,12 @@ test("a draft becomes an invoice only when the merchant signs it", async () => {
   assert.equal(await page.getByRole("heading", { name: "Ada" }).count(), 1);
 });
 
-test("Claude is offered only the allowed tools and never sees a secret", () => {
+test("the model is offered only the allowed tools and never sees a secret", () => {
   assert.ok(requests.length > 8);
-  for (const body of requests) assert.deepEqual(body.tools.map((t) => t.name).sort(), TOOLS);
+  for (const body of requests) assert.deepEqual(body.tools.map((t) => t.function.name).sort(), TOOLS);
   const sent = JSON.stringify(requests);
+  // The free plan reads 8,000 tokens a minute, about 4 characters each. A question takes two or three requests.
+  assert.ok(JSON.stringify(requests[0]).length < 7_000, `${JSON.stringify(requests[0]).length} characters`);
   for (const name of ["INVOICE_KEY_SEED", "SESSION_SECRET", "DASHBOARD_PASSWORD", "DATABASE_URL"]) {
     assert.ok(!sent.includes(process.env[name].trim()), name);
   }
